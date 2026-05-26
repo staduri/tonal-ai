@@ -1,5 +1,5 @@
 import type { TonalMovement } from '@dlwiest/ts-tonal-client';
-import { getCachedMovements } from '../tonal/client.js';
+import { getCachedMovements, loadMovements } from '../tonal/client.js';
 
 interface SearchInput {
   muscleGroups?: string[];
@@ -12,11 +12,22 @@ interface SearchInput {
 }
 
 export async function searchMovements(input: SearchInput): Promise<string> {
-  const movements = getCachedMovements();
+  let movements = getCachedMovements();
+
+  // If cache is empty (e.g. API returned nothing at startup), try once more.
+  if (movements.length === 0) {
+    movements = await loadMovements();
+  }
+
+  if (movements.length === 0) {
+    return 'Movement library is empty — Tonal API may be temporarily unavailable. Try again in a moment.';
+  }
+
   const limit = input.limit ?? 25;
 
   let results = movements.filter((m) => {
-    if (!m.active) return false;
+    // Only exclude movements explicitly marked inactive; treat undefined as active.
+    if (m.active === false) return false;
 
     if (input.muscleGroups?.length) {
       const has = input.muscleGroups.some((g) =>

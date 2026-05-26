@@ -14,9 +14,11 @@ export function getClient(): TonalClient {
 }
 
 export async function loadMovements(): Promise<TonalMovement[]> {
-  if (_movements) return _movements;
-  _movements = await getClient().getMovements(true);
-  return _movements;
+  if (_movements?.length) return _movements;
+  const result = await getClient().getMovements(false);
+  // Only cache a non-empty result so transient empty responses don't get stuck.
+  if (result.length > 0) _movements = result;
+  return result;
 }
 
 export function getCachedMovements(): TonalMovement[] {
