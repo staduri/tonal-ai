@@ -33,6 +33,7 @@ struct FilledButton: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(Color.onLavender)
             .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 14))
+            .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
 
@@ -44,6 +45,7 @@ struct SoftButton: ButtonStyle {
             .frame(minHeight: 50)
             .foregroundStyle(Color.lavender)
             .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
+            .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
 
@@ -55,6 +57,8 @@ struct CheckMark: View {
             .font(.title2)
             .foregroundStyle(on ? Color.lavender : Color.muted.opacity(0.6))
             .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.bounce, options: .speed(1.6), value: on)
+            .background { Burst(on: on) }
     }
 }
 
@@ -228,7 +232,7 @@ struct MacroBars: View {
                 macro("Fat", eaten.fat, target.fat, .rose)
             }
         }
-        .animation(.snappy, value: eaten)
+        .animation(Motion.pop, value: eaten)
     }
 
     private var left: String {
