@@ -335,7 +335,7 @@ private struct PlanDraft: View {
                     Text(changed ? "A draft. Nothing is saved until you use it." : "There is nothing to add. These days are already planned.").font(.footnote).foregroundStyle(Color.muted)
                     ForEach([plan.note, plan.mealProblem].compactMap { $0 }, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color.muted) }
                 }
-                ForEach(days) { d in PlanDayCard(plan: plan, day: d) { creating = d.id } }
+                ForEach(Array(days.enumerated()), id: \.element.id) { i, d in PlanDayCard(plan: plan, day: d) { creating = d.id }.popIn(i) }
                 if plan.canReplaceMore {
                     VStack(alignment: .leading, spacing: 6) {
                         Button("Replace unlogged days", systemImage: "arrow.triangle.2.circlepath") { Task { await plan.makeDraft(.replace) } }.buttonStyle(SoftButton())

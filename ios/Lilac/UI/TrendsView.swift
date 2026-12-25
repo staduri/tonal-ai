@@ -81,7 +81,7 @@ struct TrendsView: View {
                                     }
                                     .contentShape(.rect)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PopButton())
                             }
                         }
                     }
@@ -153,7 +153,7 @@ private struct TrendCard: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PopButton())
             .accessibilityElement(children: .combine)
         }
     }

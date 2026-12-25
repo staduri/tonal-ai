@@ -269,6 +269,7 @@ private struct CreatorProgress: View {
         HStack(spacing: 6) {
             ForEach(1...5, id: \.self) { n in Capsule().fill(n <= number ? Color.lavender : Color.lavenderSoft).frame(height: 5) }
         }
+        .animation(Motion.pop, value: number)
         .padding(.horizontal, Space.edge).padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(number) of 5")
@@ -309,7 +310,7 @@ private struct CreatorDone: View {
     var body: some View {
         VStack(spacing: 20) {
             Spacer()
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Color.lavender).accessibilityHidden(true)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Color.lavender).accessibilityHidden(true).popIn()
             Text(text).font(.title3).multilineTextAlignment(.center)
             Spacer()
             Button("Done", action: close).buttonStyle(FilledButton())
@@ -453,7 +454,7 @@ private struct AdjustStep: View {
                     .foregroundStyle(wish.target.focus == nil ? Color.onLavender : Color.ink)
                     .background(wish.target.focus == nil ? Color.lavender : Color.card, in: .rect(cornerRadius: 22))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PopButton())
             .accessibilityHint("Pick muscles one by one")
         }
     }
@@ -471,7 +472,7 @@ private struct OptionsStep: View {
             VStack(alignment: .leading, spacing: Space.gap) {
                 if isMaking { HStack(spacing: 12) { ProgressView(); Text("Putting three together").foregroundStyle(Color.muted) } }
                 if let note { Text(note).font(.footnote).foregroundStyle(Color.muted) }
-                ForEach(options) { o in OptionCard(option: o) { pick(o) }.disabled(isMaking) }
+                ForEach(Array(options.enumerated()), id: \.element.id) { i, o in OptionCard(option: o) { pick(o) }.disabled(isMaking).popIn(i) }
                 if !options.isEmpty || !isMaking {
                     Button(options.isEmpty ? "Try again" : "Show me three others", action: again).buttonStyle(SoftButton()).disabled(isMaking)
                 }
@@ -504,7 +505,7 @@ private struct OptionCard: View {
                 .multilineTextAlignment(.leading)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PopButton())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Picks this one. You can change it next.")
         .accessibilityAddTraits(.isButton)
