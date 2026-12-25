@@ -104,12 +104,14 @@ struct Portion {
             return
         }
         let density = f.macros.kcal / (f.quantity * grams) * 100, isLean = f.macros.protein * 4 >= f.macros.kcal * 0.6
+        // Hard cheese: dense and mostly fat. Fresh cheese such as paneer is lighter and fine by the plateful.
+        let isHardCheese = density >= 350 && f.macros.fat * 9 > f.macros.kcal * 0.6
         let (a, b, s, t): (Double, Double, Double, Double) = switch density {
         case 700...: (5, 20, 5, 10)
         case 450...: (15, 50, 5, 30)
-        case 250...: isLean ? (15, 60, 5, 30) : (30, 120, 5, 60)
-        case 100...: (80, 300, 10, 150)
-        case 60...: (80, 400, 10, 200)
+        case 250...: isLean ? (15, 60, 5, 30) : isHardCheese ? (15, 40, 5, 30) : (30, 120, 5, 60)
+        case 100...: (80, 250, 10, 150)
+        case 60...: (80, 300, 10, 200)
         default: (50, 300, 10, 150)
         }
         (least, most, step, typical) = (a / grams, b / grams, s / grams, t / grams)
@@ -233,18 +235,25 @@ public struct MealPlanner: Sendable {
         foods.filter { slots[HomeFoodList.key($0.name)]?.contains(slot) == true && roles.contains(Self.role($0)) }
     }
 
+    /// "Yogurt (Plain)" and "Yogurt (Greek)" are both "yogurt".
+    static func kind(_ f: Food) -> String { HomeFoodList.key(f.name.prefix { $0 != "(" }.trimmingCharacters(in: .whitespaces)) }
+
     private func ownChoice(_ task: MealTask, turn: Int) -> MealChoice {
         var used = Set<UUID>(), out: MealChoice = [:]
+        // What is on the plate so far, without the brand, so one meal never has two yogurts.
+        var plate = Set<String>()
         func pick(_ list: [Food], _ n: Int) -> Food? {
             guard !list.isEmpty else { return nil }
             let order = (0..<list.count).map { list[(n + $0) % list.count] }
             // Lunch and dinner on one day differ when they can.
-            guard let f = order.first(where: { !used.contains($0.id) }) else { return nil }
+            guard let f = order.first(where: { !used.contains($0.id) && !plate.contains(Self.kind($0)) }) else { return nil }
             used.insert(f.id)
+            plate.insert(Self.kind(f))
             return f
         }
         for slot in task.slots {
             var chosen: [Food?]
+            plate = []
             switch slot {
             case .breakfast:
                 // The same for a few days running, which is how people shop.

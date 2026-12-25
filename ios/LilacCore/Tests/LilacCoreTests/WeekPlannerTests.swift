@@ -219,6 +219,23 @@ private func done(_ ago: Int, _ kinds: ActivityKind...) -> DayRecord {
         #expect(Set(d.days.map { $0.now.meal(.dinner)!.items.map(\.name) }).count > 1)
     }
 
+    @Test func oneMealNeverHasTwoOfTheSameKind() {
+        func food(_ name: String, _ m: Macros) -> Food { Food(name: name, quantity: 100, unit: "g", macros: m) }
+        let two = pantry + [food("Yogurt (Plain)", Macros(kcal: 62, protein: 5, carbs: 6, fat: 2)), food("Yogurt (Greek)", Macros(kcal: 97, protein: 9, carbs: 4, fat: 5))]
+        let m = foods(two)
+        for turn in 0..<14 {
+            var d = filled(m)
+            d.turn = turn
+            m.fill(&d)
+            for meal in d.now.meals { #expect(Set(meal.items.map { $0.name.prefix { $0 != "(" } }).count == meal.items.count) }
+        }
+    }
+
+    @Test func hardCheeseStaysASliceOrTwo() {
+        #expect(Portion(Food(name: "Cheddar", quantity: 100, unit: "g", macros: Macros(kcal: 400, protein: 25, carbs: 1, fat: 33))).most == 40)
+        #expect(Portion(Food(name: "Paneer", quantity: 100, unit: "g", macros: Macros(kcal: 300, protein: 18, carbs: 4, fat: 23))).most == 120)
+    }
+
     @Test func skippedAndEatenMealsKeepTheirShare() {
         let m = foods()
         let d = filled(m) { r in
