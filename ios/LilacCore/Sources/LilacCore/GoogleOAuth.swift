@@ -35,10 +35,11 @@ public struct GoogleOAuth: Sendable {
     }
 
     init?(clientID raw: String?, state: String, nonce: String, verifier: String) {
-        guard let id = raw?.trimmingCharacters(in: .whitespacesAndNewlines), id.hasSuffix(Self.suffix) else { return nil }
-        let name = id.dropLast(Self.suffix.count)
-        guard !name.isEmpty, name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
-        clientID = id
+        // Kept with or without Google's ending.
+        guard let id = raw?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let name = id.hasSuffix(Self.suffix) ? String(id.dropLast(Self.suffix.count)) : id
+        guard name.contains("-"), name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+        clientID = name + Self.suffix
         callbackScheme = "com.googleusercontent.apps.\(name)"
         (self.state, self.nonce, self.verifier) = (state, nonce, verifier)
     }

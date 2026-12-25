@@ -10,6 +10,11 @@ struct PlanWeekView: View {
 
     init(week: DayKey) { _plan = State(initialValue: WeekPlan(week: week)) }
 
+    /// This week while enough of it is left, otherwise the next.
+    static func first(today: DayKey, minute: Int) -> DayKey {
+        WeekPlanner.days(for: today.weekStart, today: today, minute: minute).first?.weekStart ?? today.weekStart
+    }
+
     var body: some View {
         NavigationStack {
             page

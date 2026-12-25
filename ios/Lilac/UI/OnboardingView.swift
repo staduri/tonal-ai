@@ -138,6 +138,7 @@ struct OnboardingView: View {
         Task {
             if ask { _ = await Notifier.shared.askPermission() }
             store.finishOnboarding()
+            Router.shared.planFirstWeek = store.onboarded
             finishing = false
         }
     }
