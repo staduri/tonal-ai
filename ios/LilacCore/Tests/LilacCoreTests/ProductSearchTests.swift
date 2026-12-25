@@ -89,6 +89,32 @@ import Testing
         #expect(earlier)
     }
 
+    @Test func anEstimateStaysMarkedInMeals() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","name":"Egg","quantity":1,"unit":"pc","macros":{"kcal":78,"protein":6,"carbs":1,"fat":5}}"#
+        #expect(try JSONDecoder().decode(MealItem.self, from: Data(old.utf8)).estimated == nil)
+
+        var item = MealItem(name: "Banana", quantity: 100, macros: Macros(kcal: 89), estimated: true)
+        let meal = Meal(slot: .snack, items: [item])
+        let saved = try JSONDecoder().decode(Meal.self, from: JSONEncoder().encode(meal))
+        #expect(saved.items[0].estimated == true && saved.freshCopy().items[0].estimated == true)
+        // The usual week is how a meal reaches every later day.
+        let monday = DayKey("2026-01-05")!
+        let week = UsualWeek(meals: [meal], days: [])
+        #expect(week.makeDay(monday).meal(.snack)?.items.first?.estimated == true)
+
+        item.setQuantity(150)
+        #expect(item.estimated == true)
+        item.setQuantity(100)
+        item.estimated = nil
+        #expect(meal.samePlan(as: Meal(slot: .snack, items: [item])))
+    }
+
+    @Test func recipeEstimatesAreMarkedAndUnknownOnesAreNot() throws {
+        let rows = [MealItem(name: "Rice", quantity: 100, macros: .zero, macrosUnknown: true), MealItem(name: "Spice", quantity: 1, macros: .zero, macrosUnknown: true)]
+        let out = try AI.applyIngredients(#"{"items":[{"n":0,"kcal":130}]}"#, to: rows, total: nil)
+        #expect(out.map(\.estimated) == [true, nil])
+    }
+
     @Test func anEstimateStaysMarkedAndOldFoodsStillOpen() throws {
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","name":"Egg","quantity":1,"unit":"pc","macros":{"kcal":78,"protein":6,"carbs":1,"fat":5}}"#
         let egg = try JSONDecoder().decode(Food.self, from: Data(old.utf8))

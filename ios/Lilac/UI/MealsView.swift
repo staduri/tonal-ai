@@ -240,7 +240,7 @@ struct AddFoodSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .foodSteps($path) { f, quantity in
-                add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity)))
+                add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity), estimated: f.estimated))
                 dismiss()
             }
         }

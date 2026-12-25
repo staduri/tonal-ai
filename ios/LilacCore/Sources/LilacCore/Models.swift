@@ -75,9 +75,12 @@ public struct MealItem: Codable, Hashable, Sendable, Identifiable {
     public var eaten: Double?
     /// Set when nobody knows the macros yet. Shown as unknown, never as 0 kcal.
     public var macrosUnknown: Bool?
+    /// Set when the macros are a guess rather than read from a label or product.
+    public var estimated: Bool?
 
-    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String = "g", macros: Macros, eaten: Double? = nil, macrosUnknown: Bool? = nil) {
+    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String = "g", macros: Macros, eaten: Double? = nil, macrosUnknown: Bool? = nil, estimated: Bool? = nil) {
         self.macrosUnknown = macrosUnknown
+        self.estimated = estimated
         self.id = id
         self.name = name
         self.quantity = quantity
@@ -101,7 +104,7 @@ public struct MealItem: Codable, Hashable, Sendable, Identifiable {
     }
 
     public func freshCopy() -> MealItem {
-        MealItem(name: name, quantity: quantity, unit: unit, macros: macros, macrosUnknown: macrosUnknown)
+        MealItem(name: name, quantity: quantity, unit: unit, macros: macros, macrosUnknown: macrosUnknown, estimated: estimated)
     }
 }
 

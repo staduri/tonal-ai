@@ -108,6 +108,7 @@ public extension AI {
         for r in reply.items where out.indices.contains(r.n) && r.kcal.isFinite && (0...3000).contains(r.kcal) {
             out[r.n].macros = Macros(kcal: r.kcal, protein: max(0, r.protein ?? 0), carbs: max(0, r.carbs ?? 0), fat: max(0, r.fat ?? 0))
             out[r.n].macrosUnknown = nil
+            out[r.n].estimated = true
             if out[r.n].unit != "g", let g = r.grams, g > 0, g < 2000 {
                 out[r.n].quantity = g.rounded(.up)
                 out[r.n].unit = "g"
