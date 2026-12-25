@@ -36,7 +36,7 @@ struct SettingsView: View {
                     ConnectionRows()
                 }
                 Section { BackupRows(); RestoreButton(done: { (profile, schedule) = (store.profile, store.schedule) }, offersUndo: true) } header: { Text("Backup") } footer: {
-                    Text("Backups are encrypted and leave out anything read from Apple Health, which syncs back by itself.")
+                    Text("Backups are encrypted and leave out anything read from Apple Health, which syncs back by itself. Progress photos aren't in them either: they stay only on this iPhone.")
                 }
                 Section {
                     ProfileFields(profile: $profile)

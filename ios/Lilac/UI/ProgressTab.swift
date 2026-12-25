@@ -33,6 +33,7 @@ struct ProgressTab: View {
                     energyCard
                     weekCard
                     measurementsCard
+                    ProgressPhotosCard()
                 }
                 .padding(.horizontal, Space.edge)
                 .padding(.bottom, 32)
@@ -203,6 +204,7 @@ struct ProgressTab: View {
                                         Text(m.day.date(minute: 720).formatted(date: .abbreviated, time: .omitted) + (m.dateEstimated ? " (about)" : ""))
                                         Text(BodyMeasurement.fields.compactMap { f in m[keyPath: f.path].map { "\(f.name) \($0.formatted())" } }.prefix(3).joined(separator: ", "))
                                             .font(.footnote).foregroundStyle(Color.muted)
+                                        PhotoCountLine(measurement: m.id)
                                     }
                                     Spacer()
                                     if let w = m.weightKg { Text("\(w.formatted()) kg").foregroundStyle(Color.muted) }
@@ -223,6 +225,9 @@ struct MeasureSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var m: BodyMeasurement
+    @State private var photos: [PhotoAngle: Data] = [:]
+    @State private var problem: String?
+    @State private var confirmDelete = false
     private let isNew: Bool
 
     init(existing: BodyMeasurement? = nil) {
@@ -231,6 +236,7 @@ struct MeasureSheet: View {
     }
 
     private var isEmpty: Bool { m.weightKg == nil && BodyMeasurement.fields.allSatisfy { m[keyPath: $0.path] == nil } }
+    private var hasSavedPhotos: Bool { !PhotoStore.shared.current(m.id).isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -242,14 +248,25 @@ struct MeasureSheet: View {
                 } header: { Text("Tape") } footer: {
                     if let bf = m.navyBodyFat(sex: store.profile.sex, heightCm: store.profile.heightCm) { Text("Tape formula body fat: \(bf.formatted(.number.precision(.fractionLength(1))))%") }
                 }
-                if !isNew { Button("Delete", role: .destructive) { store.deleteMeasurement(m); dismiss() } }
+                MeasurePhotosSection(measurement: m.id, photos: $photos)
+                if !isNew {
+                    Button("Delete", role: .destructive) { if hasSavedPhotos { confirmDelete = true } else { store.deleteMeasurement(m); dismiss() } }
+                        .confirmationDialog("Delete these measurements and their photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete measurements and photos", role: .destructive) { store.deleteMeasurement(m); dismiss() }
+                        } message: { Text("The photos can't be brought back, not even from a backup.") }
+                }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle(isNew ? "Measurements" : "Edit measurements").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { store.setMeasurement(m); dismiss() }.disabled(isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") {
+                    problem = PhotoStore.shared.save(m, photos: photos, in: store)
+                    if problem == nil { dismiss() }
+                }.disabled(isEmpty && photos.isEmpty && !hasSavedPhotos) }
             }
+            .interactiveDismissDisabled(!photos.isEmpty)
+            .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} }
         }
     }
 }

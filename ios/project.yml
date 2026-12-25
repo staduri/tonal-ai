@@ -40,7 +40,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Lilac reads your weight, body composition, sleep, steps and workouts to tick off your plan and show your progress. They stay on this iPhone.
-        NSCameraUsageDescription: Lilac scans barcodes and photographs nutrition labels to add foods. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek.
+        NSCameraUsageDescription: Lilac scans barcodes, photographs nutrition labels and takes your progress photos. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek. Progress photos stay on this iPhone.
+        NSFaceIDUsageDescription: Lilac uses Face ID to keep your progress photos private.
         LSApplicationCategoryType: public.app-category.healthcare-fitness
         CFBundleURLTypes:
           - CFBundleURLName: com.nuvenapp.lilac
