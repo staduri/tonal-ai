@@ -162,7 +162,16 @@ public struct ExtraFood: Codable, Hashable, Sendable, Identifiable {
 
 public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case strength, walk, run, bike, swim
+    case hike, row, elliptical, stairs, hiit, dance, yoga, pilates, stretch
+    /// Anything else, under the name the person gave it.
+    case other
     public var id: String { rawValue }
+
+    /// A kind from newer data still reads, as "other".
+    public init(from decoder: Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
+    }
+
     public var name: String {
         switch self {
         case .strength: "Strength"
@@ -170,6 +179,16 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .run: "Run"
         case .bike: "Bike"
         case .swim: "Swim"
+        case .hike: "Hike"
+        case .row: "Rowing"
+        case .elliptical: "Elliptical"
+        case .stairs: "Stairs"
+        case .hiit: "Intervals"
+        case .dance: "Dance"
+        case .yoga: "Yoga"
+        case .pilates: "Pilates"
+        case .stretch: "Stretching"
+        case .other: "Other activity"
         }
     }
     public var symbol: String {
@@ -179,9 +198,24 @@ public enum ActivityKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .run: "figure.run"
         case .bike: "figure.outdoor.cycle"
         case .swim: "figure.pool.swim"
+        case .hike: "figure.hiking"
+        case .row: "figure.rower"
+        case .elliptical: "figure.elliptical"
+        case .stairs: "figure.stair.stepper"
+        case .hiit: "figure.highintensity.intervaltraining"
+        case .dance: "figure.dance"
+        case .yoga: "figure.yoga"
+        case .pilates: "figure.pilates"
+        case .stretch: "figure.flexibility"
+        case .other: "figure.mixed.cardio"
         }
     }
-    public var isCardio: Bool { self == .run || self == .bike || self == .swim }
+    public var isCardio: Bool {
+        switch self {
+        case .run, .bike, .swim, .hike, .row, .elliptical, .stairs, .hiit, .dance: true
+        case .strength, .walk, .yoga, .pilates, .stretch, .other: false
+        }
+    }
 }
 
 public enum Focus: String, Codable, CaseIterable, Sendable, Identifiable {
@@ -240,9 +274,18 @@ public struct PlannedActivity: Codable, Hashable, Sendable, Identifiable {
     public var status: ActivityStatus
     public var completion: Completion?
     public var workout: TonalDraft?
+    /// Any mix of muscles, used when no preset focus fits.
+    public var muscles: [String]?
+    /// The person's own name for it.
+    public var name: String?
+    public var style: WorkoutStyle?
 
     public init(id: UUID = UUID(), kind: ActivityKind, focus: Focus? = nil, minutes: Int, startMinute: Int? = nil,
-                status: ActivityStatus = .planned, completion: Completion? = nil, workout: TonalDraft? = nil) {
+                status: ActivityStatus = .planned, completion: Completion? = nil, workout: TonalDraft? = nil,
+                muscles: [String]? = nil, name: String? = nil, style: WorkoutStyle? = nil) {
+        self.muscles = muscles
+        self.name = name
+        self.style = style
         self.id = id
         self.kind = kind
         self.focus = focus
@@ -254,17 +297,42 @@ public struct PlannedActivity: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var title: String {
-        if kind == .strength { return focus?.name ?? "Strength" }
-        return kind.name
+        let own = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        switch kind {
+        case .strength: return !own.isEmpty ? own : focus?.name ?? Muscle.title(muscles ?? [])
+        case .other: return own.isEmpty ? kind.name : own
+        default: return kind.name
+        }
     }
 
-    struct Plan: Hashable { var kind: ActivityKind, focus: Focus?, minutes: Int, startMinute: Int? }
-    var plan: Plan { Plan(kind: kind, focus: focus, minutes: minutes, startMinute: startMinute) }
+    struct Plan: Hashable {
+        var kind: ActivityKind, focus: Focus?, minutes: Int, startMinute: Int?
+        var muscles: [String]?, name: String?, style: WorkoutStyle?, exercises: [ExercisePick]?
+    }
+    var plan: Plan {
+        Plan(kind: kind, focus: focus, minutes: minutes, startMinute: startMinute, muscles: muscles, name: name, style: style,
+             exercises: workout?.custom == true ? workout?.exercises : nil)
+    }
     /// Only true once the workout is really on the machine, so nobody without a Tonal is told to use one.
     public var isOnTonal: Bool { workout?.tonalID != nil }
 
+    /// A hand-made workout comes along, unsent. An automatic one is drafted again for its own day.
     public func freshCopy() -> PlannedActivity {
-        PlannedActivity(kind: kind, focus: focus, minutes: minutes, startMinute: startMinute)
+        PlannedActivity(kind: kind, focus: focus, minutes: minutes, startMinute: startMinute,
+                        workout: workout?.custom == true ? workout?.unsent : nil, muscles: muscles, name: name, style: style)
+    }
+}
+
+extension PlannedActivity {
+    /// Written out so a focus from newer data reads as none instead of making the whole day unreadable.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), kind: try c.decode(ActivityKind.self, forKey: .kind),
+                  focus: try c.decodeIfPresent(String.self, forKey: .focus).flatMap(Focus.init(rawValue:)),
+                  minutes: try c.decode(Int.self, forKey: .minutes), startMinute: try c.decodeIfPresent(Int.self, forKey: .startMinute),
+                  status: try c.decode(ActivityStatus.self, forKey: .status), completion: try c.decodeIfPresent(Completion.self, forKey: .completion),
+                  workout: try c.decodeIfPresent(TonalDraft.self, forKey: .workout), muscles: try c.decodeIfPresent([String].self, forKey: .muscles),
+                  name: try c.decodeIfPresent(String.self, forKey: .name), style: try c.decodeIfPresent(WorkoutStyle.self, forKey: .style))
     }
 }
 
@@ -330,7 +398,7 @@ public struct DayRecord: Codable, Hashable, Sendable, Identifiable {
         }
         let was = old.activities(on: day.weekday), now = new.activities(on: day.weekday)
         if activities.map(\.plan) == was.map(\.plan), was.map(\.plan) != now.map(\.plan),
-           activities.allSatisfy({ $0.status == .planned && $0.workout == nil }) {
+           activities.allSatisfy({ $0.status == .planned && ($0.workout == nil || $0.workout == $0.workout?.unsent && $0.workout?.custom == true) }) {
             out.activities = now.map { $0.freshCopy() }
         }
         return out
@@ -552,7 +620,7 @@ public struct Schedule: Codable, Hashable, Sendable {
         switch activity.kind {
         case .strength: return strength
         case .walk: return walk
-        case .run, .bike, .swim: return cardio
+        default: return cardio
         }
     }
 }
