@@ -23,15 +23,21 @@ targets:
     sources:
       - Lilac
       - Shared
-      # The foods kept at home. Not in git, so a fresh clone builds without it.
-      - { path: private/home-foods.json, optional: true, buildPhase: resources }
     dependencies:
       - package: LilacCore
       - target: LilacWidget
+    postBuildScripts:
+      # The foods kept at home. Not in git, so a fresh clone builds without them.
+      - name: Copy home foods
+        basedOnDependencyAnalysis: false
+        script: |
+          f="$SRCROOT/private/home-foods.json"; to="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/home-foods.json"
+          if [ -f "$f" ]; then cp "$f" "$to"; else rm -f "$to"; fi
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.nuvenapp.lilac
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
