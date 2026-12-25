@@ -83,7 +83,13 @@ final class TrendsHealth {
         let task = Task {
             needsAsking = await HealthService.shared.needsAsking()
             let result = await HealthService.shared.trendReadings(today: today, keeping: readings)
-            readings = result.readings
+            // The first time, Apple Health's answer shows while Tonal is asked. After that both change together.
+            if !finished { readings = result.readings }
+            // Tonal knows sessions the Watch never saw.
+            var all = result.readings
+            let known = Set(all.workouts.map(\.id))
+            all.workouts += await TonalService.shared.recorded(from: today.adding(-395)).filter { !known.contains($0.id) }
+            readings = all
             if result.answered { (loadedAt, loadedDay) = (.now, today) }
             finished = true
         }

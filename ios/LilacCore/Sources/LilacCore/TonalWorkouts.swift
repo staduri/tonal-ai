@@ -199,3 +199,11 @@ extension TonalMovement {
         muscleGroups.contains { $0.caseInsensitiveCompare(muscle) == .orderedSame }
     }
 }
+
+public extension TonalDraft {
+    /// The title to send this with. Nil when Tonal's own titles couldn't be read: a repeated title would later
+    /// be taken for the older workout. An unsettled one keeps the title it was first sent with.
+    func sendTitle(_ name: String, taken: Set<String>?) -> String? {
+        sending == true ? title : taken.map { FreeName.pick(name, taken: $0) }
+    }
+}

@@ -39,18 +39,24 @@ public struct RecordedWorkout: Hashable, Sendable {
 }
 
 public enum WorkoutMatcher {
-    /// The Watch and Tonal both record the same lifting session. Overlapping records of one
-    /// kind become a group, led by Tonal's record, then the longest.
+    /// The Watch and Tonal both record the same lifting session. Overlapping records of one kind become a group,
+    /// led by Tonal's record, then the longest. Whatever the Watch called it, a recording made during a Tonal
+    /// session is that session.
     static func groups(_ workouts: [RecordedWorkout]) -> [[RecordedWorkout]] {
         var out: [[RecordedWorkout]] = []
-        for w in workouts.sorted(by: { $0.start < $1.start }) {
-            if let i = out.firstIndex(where: { $0.contains { $0.isSameKind(w.kind, name: w.name) && $0.overlaps(w) } }) {
-                out[i].append(w)
-            } else {
+        // Tonal's first, so one long Watch recording can't melt two Tonal sessions into one.
+        for w in workouts.sorted(by: { ($0.fromTonal ? 0 : 1, $0.start) < ($1.fromTonal ? 0 : 1, $1.start) }) {
+            let mine = out.indices.filter { out[$0].contains { ($0.fromTonal || $0.isSameKind(w.kind, name: w.name)) && $0.overlaps(w) } }
+            guard let first = mine.first else {
                 out.append([w])
+                continue
             }
+            out[first].append(w)
+            // It can also tie an earlier piece to the group.
+            for i in mine.dropFirst().reversed() where !out[i].contains(where: \.fromTonal) { out[first] += out.remove(at: i) }
         }
         return out.map { $0.sorted { ($0.fromTonal ? 1 : 0, $0.minutes) > ($1.fromTonal ? 1 : 0, $1.minutes) } }
+            .sorted { ($0.map(\.start).min() ?? .distantPast) < ($1.map(\.start).min() ?? .distantPast) }
     }
 
     /// Applies one day's recorded workouts to that day's plan. Safe to run any number of times.
@@ -59,7 +65,10 @@ public enum WorkoutMatcher {
         for group in groups(workouts) {
             guard let lead = group.first, lead.minutes >= 5 else { continue }
             let ids = Set(group.map(\.id))
-            if day.rejectedWorkouts?.contains(where: ids.contains) ?? false { continue }
+            // Taking away the Watch's wrongly named copy says nothing about the Tonal session.
+            let rejected = Set(day.rejectedWorkouts ?? [])
+            if group.contains(where: { rejected.contains($0.id) && $0.isSameKind(lead.kind, name: lead.name) }) { continue }
+            if lead.fromTonal { dropExtras(of: group, from: &day) }
             var completion = Completion(source: lead.fromTonal ? .tonal : .health, externalID: lead.id, recordIDs: ids.sorted(), minutes: lead.minutes.rounded(),
                                         kcal: group.compactMap(\.kcal).max(), km: group.compactMap(\.km).max())
             if let known = day.activities.firstIndex(where: { !($0.completion?.allIDs.isDisjoint(with: ids) ?? true) }), let old = day.activities[known].completion {
@@ -73,7 +82,8 @@ public enum WorkoutMatcher {
             let open = planned(for: lead, in: day)
                 ?? day.activities.firstIndex { lead.isSameKind($0.kind, name: $0.name) && $0.completion?.externalID == nil }
                 // A dog walk recorded as a hike is still the dog walk.
-                ?? (lead.kind == .hike ? day.activities.firstIndex { $0.kind == .walk && $0.status == .planned } : nil)
+                ?? (lead.kind == .hike ? day.activities.firstIndex { $0.kind == .walk && $0.status == .planned }
+                    ?? day.activities.firstIndex { $0.kind == .walk && $0.status == .done && $0.completion?.externalID == nil } : nil)
             if let i = open {
                 day.activities[i].status = .done
                 day.activities[i].completion = completion
@@ -83,6 +93,16 @@ public enum WorkoutMatcher {
             }
         }
         return day
+    }
+
+    /// The Watch's copy often arrives first and gets added as training of its own, such as HIIT. Once Tonal's record shows
+    /// what it was, that entry goes. Only one that looks exactly as `apply` adds it, never something planned.
+    private static func dropExtras(of group: [RecordedWorkout], from day: inout DayRecord) {
+        day.activities.removeAll { a in
+            guard a.status == .done, a.completion?.source == .health, a.startMinute == nil, a.workout == nil, a.focus == nil, a.kind != group[0].kind,
+                  let copy = group.first(where: { $0.id == a.completion?.externalID }) else { return false }
+            return copy.isSameKind(a.kind, name: a.name) && a.minutes == Int(copy.minutes.rounded())
+        }
     }
 
     /// The planned session this recording belongs to. With several of a kind that all have a set time, the closest one.

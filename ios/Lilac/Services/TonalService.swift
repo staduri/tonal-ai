@@ -16,6 +16,7 @@ actor TonalService {
     private var refreshing: Task<String, Error>?
     private var userID: String?
     private var movementCache: [TonalMovement]?
+    private var sessionCache: (read: Date, all: [RecordedWorkout])?
 
     nonisolated var isConnected: Bool { Keychain.get(.tonalRefresh) != nil }
 
@@ -31,14 +32,14 @@ actor TonalService {
         guard let refresh = t.refresh_token else { throw ServiceError.unreadable("Tonal") }
         guard Keychain.set(.tonalRefresh, refresh) else { throw ServiceError.rejected("Couldn't save the Tonal sign-in to this iPhone's keychain.") }
         accept(t)
-        userID = nil
+        (userID, sessionCache) = (nil, nil)
     }
 
     func disconnect() {
         Keychain.set(.tonalRefresh, nil)
         idToken = nil
         expires = .distantPast
-        userID = nil
+        (userID, sessionCache) = (nil, nil)
     }
 
     private struct Tokens: Decodable { var id_token: String; var refresh_token: String?; var expires_in: Double? }
@@ -177,11 +178,22 @@ actor TonalService {
         struct Row: Decodable { var summary: Summary?; init(from d: Decoder) throws { summary = try? Summary(from: d) } }
         let rows = try decode([Row].self, try await call("GET", "/users/\(id)/activity-summaries"))
         guard rows.isEmpty || rows.contains(where: { $0.summary != nil }) else { throw ServiceError.unreadable("Tonal") }
-        return rows.compactMap(\.summary).compactMap { s in
+        let all = rows.compactMap(\.summary).compactMap { s -> RecordedWorkout? in
             guard s.deletedAt == nil, (s.totalReps ?? 0) > 0 || (s.timeUnderTension ?? 0) > 0,
                   let start = Self.date(s.UTCTimestamp) ?? Self.date(s.timestamp), let duration = s.duration, duration > 0 else { return nil }
             return RecordedWorkout(id: "tonal-\(s.id)", kind: .strength, start: start, end: start.addingTimeInterval(duration), fromTonal: true)
         }
+        sessionCache = (.now, all)
+        return all
+    }
+
+    /// Finished Tonal sessions from `first` through `last`, for putting back lengths that are never stored. Each `id` is what
+    /// `Completion.externalID` holds, and `minutes` its length. Kept in memory for ten minutes. Without a connection it
+    /// gives what was read before, or nothing.
+    func recorded(from first: DayKey, through last: DayKey? = nil) async -> [RecordedWorkout] {
+        guard isConnected else { return [] }
+        if sessionCache.map({ Date.now.timeIntervalSince($0.read) > 600 }) ?? true { _ = try? await sessions() }
+        return (sessionCache?.all ?? []).filter { let day = DayKey($0.start); return day >= first && last.map { day <= $0 } ?? true }
     }
 
     private static func date(_ s: String?) -> Date? {
