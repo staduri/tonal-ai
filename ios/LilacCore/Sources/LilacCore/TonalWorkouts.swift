@@ -70,6 +70,8 @@ public struct TonalDraft: Codable, Hashable, Sendable {
     public var sending: Bool?
     /// Put together by hand, so no automatic draft may replace it.
     public var custom: Bool?
+    /// The Tonal workout this one was copied from.
+    public var sourceID: String?
 
     public init(title: String, exercises: [ExercisePick], estimatedMinutes: Int? = nil, tonalID: String? = nil) {
         self.title = title
@@ -152,7 +154,7 @@ public enum TonalWorkoutBuilder {
         min(10, max(3, Int((Double(minutes) / style.minutesPerExercise).rounded())))
     }
 
-    /// Rule-based workout, used without a DeepSeek key or when its answer is unusable.
+    /// Rule-based workout, used when DeepSeek can't be reached or when its answer is unusable.
     /// `seed` changes the picks from week to week while staying repeatable.
     public static func build(_ target: WorkoutTarget, minutes: Int, movements: [TonalMovement], seed: Int,
                              recent: Set<String> = [], light: Bool = false) -> TonalDraft? {

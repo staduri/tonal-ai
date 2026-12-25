@@ -32,6 +32,8 @@ struct LilacApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifier.shared.start()
+        // The first build asked for a DeepSeek key. It ships with the app now.
+        Keychain.set(.deepSeekKey, nil)
         if UserDefaults.standard.bool(forKey: "health.asked") { Self.watchHealth() }
         NotificationCenter.default.addObserver(forName: UIApplication.significantTimeChangeNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in await AppStore.shared.refresh() }

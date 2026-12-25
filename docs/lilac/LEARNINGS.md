@@ -87,3 +87,8 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Open Food Facts search needs every word to match and returns 400 on stray quotes or colons. Join words with OR, then keep results that share words.
 - Tonal resends are matched by title, so titles must be unique, and a failed title check must stop the send.
 - `LabeledContent` drops its value to a new line when the label runs long. Use an `HStack` in lists that must line up.
+
+## Packaging
+- Values that can't be in git go in `ios/Secrets.xcconfig` and `ios/private/`. New worktrees don't get them, so the app must build and run without them. XcodeGen's `optional: true` still adds the file, so copy it with a script, and test with the file moved away.
+- `xcodebuild -allowProvisioningUpdates archive` creates an iCloud container by itself. Check the signed app's entitlements, not only the exit code.
+- An icon that swaps artwork needs a look at 40 px as well as 1024.

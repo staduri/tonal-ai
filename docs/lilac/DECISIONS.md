@@ -4,6 +4,12 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 
 | Date | Question | Decision | By |
 |---|---|---|---|
+| 2026-12-24 | May the DeepSeek key ship inside the app? | Yes. It comes from a file outside git, only the exact key may be in the package, and it must be a Lilac-only key with a small balance because anyone with the app can extract it | owner |
+| 2026-12-24 | Can Claude replace DeepSeek? | Not usefully: signing in with Claude doesn't let an app use the person's plan, so it would need its own paid key with the same exposure | main session |
+| 2026-12-24 | How are targets worked out? | Mifflin-St Jeor times activity; lose 0.5% of body weight a week, deficit at most 20%, floors 1,500 and 1,200; protein 1.8 g/kg losing, else 1.6; fat 30%; carbs the rest. Everything editable, nothing changes silently | lilac-pm |
+| 2026-12-24 | Whose version wins when a week is planned automatically? | The person's. Only empty, usual or untouched automatic items may be replaced, and a day that changed since the draft is skipped | both |
+| 2026-12-24 | Can Lilac enroll someone in a Tonal program? | Not yet: no enroll call is known and we don't guess writes to a real account. Follow it in Lilac, join in the Tonal app | both |
+| 2026-12-24 | Where do automatic backups go? | Lilac's own iCloud Drive folder, weekly. On this iPhone only when iCloud is off, and the app says so | owner, both |
 | 2026-12-24 | What does an ignored day mean? | It had something to log and nothing was. Days the Watch or Tonal ticked off don't count, so workouts-only people aren't nudged | builder |
 | 2026-12-24 | More than six reminders in a day? | Meals give way first, then the evening log, then planning. Only a person's own activities can go past six | builder |
 | 2026-12-24 | A persistent weekly warning, counted from when? | Four weeks from the last warning. One that gets clearly worse warns at once and restarts the count | builder |

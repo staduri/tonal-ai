@@ -17,6 +17,9 @@ final class AppStore {
     private(set) var plannedWeeks: Set<DayKey> = []
     private(set) var recentExtras: [ExtraFood] = []
     private(set) var savedWorkouts: [SavedWorkout] = []
+    private(set) var followedProgram: FollowedProgram?
+    /// Names of built-in home foods the person deleted, so they don't come back.
+    private(set) var hiddenHomeFoods: [String] = []
     private(set) var onboarded = false
     private(set) var health = HealthService.Snapshot()
     private var healthLoaded = false
@@ -68,6 +71,8 @@ final class AppStore {
         plannedWeeks = try db.get(.setting, "plannedWeeks", as: Set<DayKey>.self) ?? []
         recentExtras = try db.get(.setting, "recentExtras", as: [ExtraFood].self) ?? []
         savedWorkouts = try db.get(.setting, "savedWorkouts", as: [SavedWorkout].self) ?? []
+        followedProgram = try db.get(.setting, "followedProgram", as: FollowedProgram?.self) ?? nil
+        hiddenHomeFoods = try db.get(.setting, "hiddenHomeFoods", as: [String].self) ?? []
         onboarded = try db.get(.setting, "onboarded", as: Bool.self) ?? false
         measurements = try db.all(.measurement, as: BodyMeasurement.self).sorted { $0.day > $1.day }
         days = Dictionary(try db.all(.day, as: DayRecord.self).map { ($0.day, $0) }, uniquingKeysWith: { a, _ in a })
@@ -150,6 +155,30 @@ final class AppStore {
         write([record])
     }
 
+    /// Saves an accepted plan in one go. A day that changed since the draft was made, or has passed, is left alone and returned.
+    @discardableResult
+    func applyPlan(_ changes: [(was: DayRecord, now: DayRecord)], week: DayKey) -> Set<DayKey> {
+        let good = changes.filter { $0.now.day == $0.was.day && $0.now.day >= today && day($0.was.day) == $0.was }.map(\.now)
+        let weeks = plannedWeeks.union([week])
+        var saved = false
+        save({ db in
+            for r in good { try db.put(.day, r.id, r.withoutHealthData()) }
+            try db.put(.setting, "plannedWeeks", weeks)
+        }, then: {
+            for r in good { days[r.day] = r }
+            plannedWeeks = weeks
+            saved = true
+        })
+        return Set(changes.map(\.now.day)).subtracting(saved ? good.map(\.day) : [])
+    }
+
+    /// Adds an activity to a day. False when it wasn't saved.
+    @discardableResult
+    func place(_ a: PlannedActivity, on key: DayKey) -> Bool {
+        edit(key) { $0.activities.append(a) }
+        return days[key]?.activities.contains { $0.id == a.id } == true
+    }
+
     // MARK: Next up
 
     func context(for key: DayKey) -> NextUpContext {
@@ -228,6 +257,9 @@ final class AppStore {
         setting("savedWorkouts", all) { savedWorkouts = all }
     }
 
+    func setProgram(_ p: FollowedProgram?) { setting("followedProgram", p) { followedProgram = p } }
+    func setHiddenHomeFoods(_ names: [String]) { setting("hiddenHomeFoods", names) { hiddenHomeFoods = names } }
+
     // MARK: Profile
 
     func setProfile(_ p: Profile) { setting("profile", p) { profile = p } }
@@ -304,7 +336,8 @@ final class AppStore {
 
     func archive() -> Archive {
         Archive(createdAt: .now, profile: profile, schedule: schedule, usualWeek: usualWeek, foods: foods,
-                days: days.values.sorted { $0.day < $1.day }, measurements: measurements, plannedWeeks: plannedWeeks.sorted(), savedWorkouts: savedWorkouts)
+                days: days.values.sorted { $0.day < $1.day }, measurements: measurements, plannedWeeks: plannedWeeks.sorted(), savedWorkouts: savedWorkouts,
+                followedProgram: followedProgram, hiddenHomeFoods: hiddenHomeFoods)
     }
 
     /// Replaces everything in one transaction. On failure the current data stays.
@@ -324,6 +357,8 @@ final class AppStore {
             try db.put(.setting, "foods", a.foods)
             try db.put(.setting, "plannedWeeks", Set(a.plannedWeeks))
             try db.put(.setting, "savedWorkouts", a.savedWorkouts ?? [])
+            try db.put(.setting, "followedProgram", a.followedProgram)
+            try db.put(.setting, "hiddenHomeFoods", a.hiddenHomeFoods ?? [])
             try db.put(.setting, "onboarded", true)
             for d in a.days { try db.put(.day, d.id, d) }
             for m in a.measurements { try db.put(.measurement, m.id.uuidString, m) }

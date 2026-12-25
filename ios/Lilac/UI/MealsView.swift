@@ -258,7 +258,6 @@ struct ExtrasSheet: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var path: [FoodStep] = []
-    @State private var addKey = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -271,13 +270,12 @@ struct ExtrasSheet: View {
                         HStack { Text(busy ? "Estimating" : "Estimate calories"); if busy { Spacer(); ProgressView() } }
                     }
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || busy || !DeepSeekService.shared.isConnected)
-                    if !DeepSeekService.shared.isConnected { Button("Add a DeepSeek key") { addKey = true } }
                     Button("Scan a barcode") { path = [.scan] }
                     Button("Photograph the pack") { path = [.product(barcode: nil, note: nil)] }
                     Button("Enter the numbers myself") { path = [.review(FoodDraft(name: text), note: nil)] }
                 } header: { Text("What else did you eat?") } footer: {
                     if let problem { Text(problem).foregroundStyle(Color.rose) } else if !DeepSeekService.shared.isConnected {
-                        Text("Estimates use DeepSeek. Add your key, or enter the numbers yourself.")
+                        Text("This copy of Lilac can't estimate. Enter the numbers yourself.")
                     }
                 }
                 if !found.isEmpty {
@@ -324,7 +322,6 @@ struct ExtrasSheet: View {
                     Button("Add") { store.addExtras(found, on: day); dismiss() }.disabled(found.isEmpty)
                 }
             }
-            .sheet(isPresented: $addKey) { DeepSeekSheet() }
             .foodSteps($path) { f, quantity in
                 store.addExtras([ExtraFood(name: f.name, amount: amount(quantity, f.unit), macros: f.macros(for: quantity), estimated: f.estimated == true)], on: day)
                 dismiss()
@@ -458,7 +455,7 @@ private struct NuvenMealSheet: View {
         items = recipe.portion(of: Double(servings))
         guard !items.isEmpty else { note = "This recipe has no ingredient list yet."; return }
         guard DeepSeekService.shared.isConnected else {
-            note = "Add a DeepSeek key in Settings to estimate calories per ingredient. You can still check them off."
+            note = "This copy of Lilac can't estimate calories per ingredient. You can still check them off."
             return
         }
         busy = true

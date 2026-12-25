@@ -203,7 +203,6 @@ private struct LabelPage: View {
     @State private var picked: PhotosPickerItem?
     @State private var camera = false
     @State private var noCamera = false
-    @State private var addKey = false
     @State private var reading: Task<Void, Never>?
 
     private var canAdd: Bool { photos.count < AI.labelPhotoLimit && !busy }
@@ -233,9 +232,7 @@ private struct LabelPage: View {
                     }
                 }
             } else {
-                Section {
-                    Button("Add a DeepSeek key") { addKey = true }
-                } footer: { Text("DeepSeek reads the label from your photo. You can also type the numbers yourself.") }
+                Text("This copy of Lilac can't read photos. Type the numbers instead.")
             }
             Section {
                 Button(draft == nil ? "Type the numbers myself" : "Fill in the rest myself") { path.append(.review(merged, note: nil)) }
@@ -243,7 +240,6 @@ private struct LabelPage: View {
         }
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle("Photograph the label").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $addKey) { DeepSeekSheet() }
         .fullScreenCover(isPresented: $camera) { LabelCamera { add($0) }.ignoresSafeArea() }
         .onChange(of: picked) { _, item in
             guard let item else { return }

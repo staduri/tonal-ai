@@ -279,10 +279,13 @@ public struct PlannedActivity: Codable, Hashable, Sendable, Identifiable {
     /// The person's own name for it.
     public var name: String?
     public var style: WorkoutStyle?
+    /// The Tonal program this session belongs to.
+    public var programID: String?
 
     public init(id: UUID = UUID(), kind: ActivityKind, focus: Focus? = nil, minutes: Int, startMinute: Int? = nil,
                 status: ActivityStatus = .planned, completion: Completion? = nil, workout: TonalDraft? = nil,
-                muscles: [String]? = nil, name: String? = nil, style: WorkoutStyle? = nil) {
+                muscles: [String]? = nil, name: String? = nil, style: WorkoutStyle? = nil, programID: String? = nil) {
+        self.programID = programID
         self.muscles = muscles
         self.name = name
         self.style = style
@@ -332,7 +335,8 @@ extension PlannedActivity {
                   minutes: try c.decode(Int.self, forKey: .minutes), startMinute: try c.decodeIfPresent(Int.self, forKey: .startMinute),
                   status: try c.decode(ActivityStatus.self, forKey: .status), completion: try c.decodeIfPresent(Completion.self, forKey: .completion),
                   workout: try c.decodeIfPresent(TonalDraft.self, forKey: .workout), muscles: try c.decodeIfPresent([String].self, forKey: .muscles),
-                  name: try c.decodeIfPresent(String.self, forKey: .name), style: try c.decodeIfPresent(WorkoutStyle.self, forKey: .style))
+                  name: try c.decodeIfPresent(String.self, forKey: .name), style: try c.decodeIfPresent(WorkoutStyle.self, forKey: .style),
+                  programID: try c.decodeIfPresent(String.self, forKey: .programID))
     }
 }
 
@@ -362,6 +366,9 @@ public struct DayRecord: Codable, Hashable, Sendable, Identifiable {
     public var closed: Bool
     /// Recorded workouts the user said do not count. A sync must never tick them again.
     public var rejectedWorkouts: [String]?
+    /// What the automatic plan last put here. Anything that still matches may be replanned; anything else is the person's own.
+    public var autoMeals: [Meal]?
+    public var autoActivities: [PlannedActivity]?
 
     public var id: String { day.description }
 
@@ -477,6 +484,9 @@ public struct UsualWeek: Codable, Hashable, Sendable {
     }
 }
 
+public enum ActivityLevel: String, Codable, CaseIterable, Sendable { case sitting, light, active, veryActive }
+public enum GoalKind: String, Codable, CaseIterable, Sendable { case lose, keep, gain }
+
 public enum Sex: String, Codable, CaseIterable, Sendable { case male, female }
 
 public struct Profile: Codable, Hashable, Sendable {
@@ -490,6 +500,14 @@ public struct Profile: Codable, Hashable, Sendable {
     public var proteinShare: Double
     public var carbsShare: Double
     public var fatShare: Double
+    public var activity: ActivityLevel?
+    public var goal: GoalKind?
+    /// Always positive; `goal` gives the direction.
+    public var paceKgPerWeek: Double?
+    public var stepTarget: Int?
+    public var birthYear: Int?
+    /// Foods the automatic plan leaves out, in the person's own words.
+    public var avoids: [String]?
 
     public init(name: String = "", sex: Sex = .male, heightCm: Double = 170, startWeightKg: Double? = nil,
                 goalWeightKg: Double? = nil, goalBodyFat: Double? = nil, kcalTarget: Double = 2000,

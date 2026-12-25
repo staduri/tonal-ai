@@ -2,6 +2,7 @@ import Foundation
 import Security
 
 enum Keychain {
+    /// `deepSeekKey` is only there to clear what the first build saved.
     enum Item: String { case tonalRefresh, nuvenToken, deepSeekKey, appleUser, recoveryKey, photoKey }
 
     /// The recovery key follows the user to a new iPhone through iCloud Keychain. Sign-ins stay on this phone.
@@ -10,12 +11,12 @@ enum Keychain {
          kSecAttrSynchronizable: item == .recoveryKey]
     }
 
-    /// Background refresh needs the sign-ins while the phone is locked. The DeepSeek key is only used with the app open,
-    /// so it can't be read on a locked phone. Apart from the recovery key, nothing leaves this device, not even in an iPhone backup.
+    /// Background refresh needs the sign-ins while the phone is locked. Photos are only opened with the app open,
+    /// so their key can't be read on a locked phone. Apart from the recovery key, nothing leaves this device, not even in an iPhone backup.
     private static func access(_ item: Item) -> CFString {
         switch item {
         case .recoveryKey: kSecAttrAccessibleAfterFirstUnlock
-        case .deepSeekKey, .photoKey: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        case .photoKey, .deepSeekKey: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         case .tonalRefresh, .nuvenToken, .appleUser: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         }
     }

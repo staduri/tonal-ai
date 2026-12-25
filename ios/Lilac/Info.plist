@@ -39,8 +39,14 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.healthcare-fitness</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>LilacBuildTime</key>
 	<string>$(LILAC_BUILD_TIME)</string>
+	<key>LilacDeepSeekKey</key>
+	<string>$(DEEPSEEK_KEY)</string>
+	<key>LilacNuvenGoogleClient</key>
+	<string>$(NUVEN_GOOGLE_CLIENT_ID)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Lilac scans barcodes, photographs products and labels, and takes your progress photos. Barcodes and product words go to Open Food Facts, and product and label photos go to DeepSeek. Progress photos stay on this iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
@@ -51,10 +57,24 @@
 	<string>Lilac only reads from Apple Health. It never adds, changes or deletes anything there.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lilac adds a card to your photos only when you choose Save Image while sharing.</string>
+	<key>NSUbiquitousContainers</key>
+	<dict>
+		<key>iCloud.com.nuvenapp.lilac</key>
+		<dict>
+			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
+			<true/>
+			<key>NSUbiquitousContainerName</key>
+			<string>Lilac</string>
+			<key>NSUbiquitousContainerSupportedFolderLevels</key>
+			<string>Any</string>
+		</dict>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

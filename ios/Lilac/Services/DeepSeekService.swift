@@ -5,16 +5,12 @@ struct DeepSeekService: Sendable {
     static let shared = DeepSeekService()
     private let url = URL(string: "https://api.deepseek.com/chat/completions")!
 
-    var isConnected: Bool { Keychain.get(.deepSeekKey) != nil }
+    /// Shipped with the app, so nobody types it. Empty in a build made without `Secrets.xcconfig`.
+    private static let key = (Bundle.main.object(forInfoDictionaryKey: "LilacDeepSeekKey") as? String ?? "").trimmingCharacters(in: .whitespaces)
 
-    func save(key: String) async throws {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let (_, code) = try await HTTP.send(HTTP.request("GET", URL(string: "https://api.deepseek.com/models")!, headers: ["Authorization": "Bearer \(key)"]))
-        guard code == 200 else { throw code == 401 ? ServiceError.rejected("DeepSeek didn't accept that key.") : ServiceError.server("DeepSeek", code) }
-        guard Keychain.set(.deepSeekKey, key) else { throw ServiceError.rejected("Couldn't save the key to this iPhone's keychain.") }
-    }
-
-    func disconnect() { Keychain.set(.deepSeekKey, nil) }
+    /// The person can switch AI off in Settings. Everything then falls back to Lilac's own rules.
+    static let offKey = "ai.off"
+    var isConnected: Bool { !Self.key.isEmpty && !UserDefaults.standard.bool(forKey: Self.offKey) }
 
     /// Asks once and, when the reply fails `parse`, once more. JSON mode can return a blank answer.
     func ask<T>(_ prompt: AI.Prompt, photos: [Data] = [], parse: (String) throws -> T) async throws -> T {
@@ -26,7 +22,7 @@ struct DeepSeekService: Sendable {
     }
 
     private func reply(to prompt: AI.Prompt, photos: [Data]) async throws -> String {
-        guard let key = Keychain.get(.deepSeekKey) else { throw ServiceError.rejected("Add a DeepSeek key in Settings to use this.") }
+        guard isConnected else { throw ServiceError.rejected("AI is off, so Lilac can't do this one.") }
         struct Body: Encodable {
             struct Part: Encodable {
                 struct Image: Encodable { var url: String; var detail = "high" }
@@ -59,11 +55,11 @@ struct DeepSeekService: Sendable {
         let images = photos.map { Body.Part(type: "image_url", image_url: .init(url: "data:image/jpeg;base64," + $0.base64EncodedString())) }
         let user: Body.Content = images.isEmpty ? .text(prompt.user) : .parts([.init(type: "text", text: prompt.user)] + images)
         let body = Body(messages: [.init(role: "system", content: .text(prompt.system)), .init(role: "user", content: user)], max_tokens: prompt.maxTokens)
-        let (data, code) = try await HTTP.send(HTTP.request("POST", url, headers: ["Authorization": "Bearer \(key)"], json: try JSONEncoder().encode(body), timeout: photos.isEmpty ? 60 : 120))
+        let (data, code) = try await HTTP.send(HTTP.request("POST", url, headers: ["Authorization": "Bearer \(Self.key)"], json: try JSONEncoder().encode(body), timeout: photos.isEmpty ? 60 : 120))
         switch code {
         case 200: break
-        case 401: throw ServiceError.signedOut("DeepSeek")
-        case 402: throw ServiceError.rejected("Your DeepSeek balance has run out.")
+        case 401: throw ServiceError.rejected("DeepSeek turned down Lilac's key. It needs a new one in the next update.")
+        case 402: throw ServiceError.rejected("The DeepSeek balance has run out.")
         default: throw ServiceError.server("DeepSeek", code)
         }
         return (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first?.message.content ?? ""
