@@ -354,7 +354,7 @@ struct CloseOutSheet: View {
                             }
                         }
                     }
-                    SectionTitle("How was today?")
+                    SectionTitle(day == store.today ? "How was today?" : "How was this day?")
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
                             picks("Feeling", ["Rough", "Okay", "Good", "Great"], $feeling)
