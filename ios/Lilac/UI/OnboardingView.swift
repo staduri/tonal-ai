@@ -169,12 +169,14 @@ private struct SetupPage<Content: View>: View {
 
     var body: some View {
         Form {
-            Section {
+            // A header, not a row: a row's rounded corners clip the first letters.
+            Section {} header: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.title.weight(.bold)).fontDesign(.rounded).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
-                    Text(detail).foregroundStyle(Color.muted)
+                    Text(detail).font(.body).foregroundStyle(Color.muted)
                 }
-                .listRowInsets(.init()).listRowBackground(Color.clear)
+                .fixedSize(horizontal: false, vertical: true)
+                .textCase(nil).listRowInsets(.init())
             }
             content
         }

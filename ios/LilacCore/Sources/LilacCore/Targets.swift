@@ -94,8 +94,8 @@ public struct EnergyPlan: Hashable, Sendable {
         if limits.contains(.reached) { return "\(use) You're already at your goal weight, so this keeps you steady." }
         switch goal {
         case .keep: return "\(use) This keeps your weight steady."
-        case .lose: return "\(use) Eating \(Self.whole(burn - kcal)) less is about \(Self.kg(kgPerWeek)) a week."
-        case .gain: return "\(use) Eating \(Self.whole(kcal - burn)) more is about \(Self.kg(kgPerWeek)) a week."
+        case .lose: return "\(use) Eating about \(Self.whole(((burn - kcal) / 10).rounded() * 10)) less a day is \(Self.kg(kgPerWeek)) a week."
+        case .gain: return "\(use) Eating about \(Self.whole(((kcal - burn) / 10).rounded() * 10)) more a day is \(Self.kg(kgPerWeek)) a week."
         }
     }
 
