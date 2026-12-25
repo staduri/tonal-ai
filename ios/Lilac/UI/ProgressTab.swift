@@ -10,6 +10,7 @@ struct ProgressTab: View {
     @State private var suggestion: AI.Review?
     @State private var asking = false
     @State private var problem: String?
+    @State private var sharing: ShareSubject?
 
     private var weights: [BodyPoint] {
         let typed = store.measurements.compactMap { m in m.weightKg.map { BodyPoint(day: m.day, value: $0) } }
@@ -42,6 +43,7 @@ struct ProgressTab: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add measurements", systemImage: "plus") { adding = true } } }
             .sheet(isPresented: $adding) { MeasureSheet() }
             .sheet(item: $measuring) { MeasureSheet(existing: $0) }
+            .sheet(item: $sharing) { ShareCardView(subject: $0) }
         }
     }
 
@@ -149,7 +151,13 @@ struct ProgressTab: View {
     private var weekCard: some View {
         let s = summary
         return VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("This week")
+            HStack {
+                SectionTitle("This week")
+                Spacer()
+                if s.sessionsDone + s.cardioDone + s.walksDone + s.loggedDays > 0 {
+                    Button("Share", systemImage: "square.and.arrow.up") { sharing = .week(store.today.weekStart) }.font(.subheadline.weight(.semibold))
+                }
+            }
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     // Only what was planned: "0 of 0" reads like a failure.

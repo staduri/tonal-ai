@@ -78,7 +78,7 @@ final class HealthService: @unchecked Sendable {
         return total > 0 ? total / 3600 : nil
     }
 
-    private func workouts(from start: Date) async throws -> [RecordedWorkout] {
+    func workouts(from start: Date) async throws -> [RecordedWorkout] {
         let query = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: start, end: nil))], sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).compactMap { w in
             let kind: ActivityKind

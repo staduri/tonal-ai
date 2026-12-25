@@ -169,6 +169,7 @@ struct ActivityRow: View {
     var day: DayKey
     var activity: PlannedActivity
     var start: Int
+    @State private var sharing: ShareSubject?
 
     var body: some View {
         Button {
@@ -186,7 +187,9 @@ struct ActivityRow: View {
             .frame(minHeight: 54).contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .sheet(item: $sharing) { ShareCardView(subject: $0) }
         .contextMenu {
+            if activity.status == .done { Button("Share", systemImage: "square.and.arrow.up") { sharing = .activity(activity, day) } }
             Button("Skip", systemImage: "minus.circle") { store.edit(day) { $0.setStatus(.skipped, activity: activity.id) } }
         }
         .sensoryFeedback(.success, trigger: activity.status == .done) { _, done in done }
