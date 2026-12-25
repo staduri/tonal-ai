@@ -82,8 +82,12 @@ public struct TonalDraft: Codable, Hashable, Sendable {
 
     public var totalSets: Int { exercises.map(\.sets).reduce(0, +) }
 
-    /// The same workout without its link to Tonal.
+    /// One of Tonal's own workouts, placed as it is. Its link never changes and it is never sent.
+    public var isTonals: Bool { tonalID != nil && tonalID == sourceID }
+
+    /// The same workout without its link to Tonal. Tonal's own workouts keep theirs: the link is the workout.
     public var unsent: TonalDraft {
+        if isTonals { return self }
         var copy = self
         (copy.tonalID, copy.sending) = (nil, nil)
         return copy
@@ -155,10 +159,10 @@ public enum TonalWorkoutBuilder {
     }
 
     /// Rule-based workout, used when DeepSeek can't be reached or when its answer is unusable.
-    /// `seed` changes the picks from week to week while staying repeatable.
+    /// `seed` changes the picks from week to week while staying repeatable. `pool` replaces the usual choice of movements.
     public static func build(_ target: WorkoutTarget, minutes: Int, movements: [TonalMovement], seed: Int,
-                             recent: Set<String> = [], light: Bool = false) -> TonalDraft? {
-        let pool = candidates(for: target, movements: movements)
+                             recent: Set<String> = [], light: Bool = false, pool: [TonalMovement]? = nil) -> TonalDraft? {
+        let pool = pool ?? candidates(for: target, movements: movements)
         guard !pool.isEmpty else { return nil }
         let wanted = exerciseCount(minutes: light ? minutes * 3 / 4 : minutes, style: target.style)
         var chosen: [TonalMovement] = []

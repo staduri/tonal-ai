@@ -110,7 +110,7 @@ struct WorkoutEditorView: View {
                 Section {
                     TextField(isSaved ? "Name" : edit.target.title, text: $edit.name).accessibilityLabel("Workout name")
                 } footer: {
-                    if isOnTonal { Text("Tonal already has this workout. If you change the exercises, yours becomes a new one to send, and the old one stays on Tonal.") }
+                    if isOnTonal { Text("Tonal already has this workout. If you change the exercises, yours becomes a new one to send, and the old one stays on Tonal. A copy of one of Tonal's own workouts loses its different reps per set, weight changes and drop sets.") }
                 }
                 exercises
                 draftSection
@@ -273,12 +273,14 @@ struct WorkoutEditorView: View {
 }
 
 /// Reorder and group without dragging, which VoiceOver and one-handed use need.
-private struct ExerciseActions: View {
+struct ExerciseActions: View {
     @Binding var exercises: [ExercisePick]
     var id: UUID
+    var swap: (() -> Void)?
 
     var body: some View {
         if let i = exercises.firstIndex(where: { $0.id == id }) {
+            if let swap { Button("Swap", systemImage: "arrow.triangle.2.circlepath", action: swap) }
             if i > 0, exercises.startsGroup(id) {
                 Button("Group with the one above", systemImage: "link") { exercises.joinAbove(id) }
             }
@@ -292,7 +294,7 @@ private struct ExerciseActions: View {
     }
 }
 
-private struct ExerciseDetail: View {
+struct ExerciseDetail: View {
     @Binding var exercises: [ExercisePick]
     var id: UUID
     var movement: TonalMovement?
@@ -352,7 +354,7 @@ private struct ExerciseDetail: View {
 }
 
 /// Search and filter Tonal's movements. Each tap adds one, so a whole workout can be picked in one go.
-private struct MovementPicker: View {
+struct MovementPicker: View {
     var movements: [TonalMovement]
     @Binding var exercises: [ExercisePick]
     var style: WorkoutStyle

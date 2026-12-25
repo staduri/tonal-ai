@@ -187,7 +187,9 @@ final class AppStore {
         let recent = lastWeight.map { $0.days(until: key) < 7 } ?? false
         return NextUpContext(today: day(key).withoutHealthData(), schedule: schedule, lastWeighIn: recent ? key : nil, lastMeasured: lastTape,
                              nextWeekPlanned: plannedWeeks.contains(key.weekStart.adding(7)), later: later[key.description] ?? [],
-                             hasUsual: usualWeek.days.contains { !$0.activities.isEmpty } || usualWeek.meals.contains { !$0.items.isEmpty })
+                             hasUsual: usualWeek.days.contains { !$0.activities.isEmpty } || usualWeek.meals.contains { !$0.items.isEmpty }
+                                 // A plan that starts tomorrow isn't an empty app.
+                                 || (1...7).contains { !NextUpEngine.isEmpty(day(key.adding($0))) })
     }
 
     var nextUp: NextUp { NextUpEngine.next(context(for: today), minute: minute) }
