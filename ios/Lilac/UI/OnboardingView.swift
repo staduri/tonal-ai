@@ -91,7 +91,7 @@ struct OnboardingView: View {
     }
 
     private var reminders: some View {
-        page("Reminders", "Lunch, dinner, workouts, walks and an evening close-out. Change the times in Settings.", next: "Turn on reminders", action: { finish(ask: true) }) {
+        page("Reminders", "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.", next: "Turn on reminders", action: { finish(ask: true) }) {
             Button("No reminders") { finish(ask: false) }
         }
     }

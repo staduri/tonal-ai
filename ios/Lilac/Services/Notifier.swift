@@ -14,7 +14,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             UNNotificationCategory(identifier: Reminder.Kind.meal.rawValue, actions: [UNNotificationAction(identifier: "eatAll", title: "Ate all of it"), snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.activity.rawValue, actions: [UNNotificationAction(identifier: "done", title: "Done"), snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.planWeek.rawValue, actions: [], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Reminder.Kind.closeOut.rawValue, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.closeOut.rawValue, actions: [snooze], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.measure.rawValue, actions: [snooze], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.stale.rawValue, actions: [], intentIdentifiers: []),
         ])
     }
 
@@ -29,32 +31,37 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
         return status == .authorized || status == .provisional
     }
 
+    func isWaiting(for source: DataSource) async -> Bool {
+        await center.pendingNotificationRequests().contains { $0.identifier.hasSuffix("-stale-\(source.rawValue)") }
+    }
+
     @MainActor private var latest = 0
     @MainActor private var running: Task<Void, Never>?
 
     /// One at a time, and only the newest: two at once could bring back a reminder for something already done.
     @MainActor
-    func rebuild(days: [DayRecord], schedule: Schedule, today: DayKey, minute: Int, plannedWeeks: Set<DayKey>) async {
+    func rebuild(days: [DayRecord], schedule: Schedule, today: DayKey, minute: Int, plannedWeeks: Set<DayKey>, facts: ReminderFacts) async {
         latest += 1
         let (mine, before) = (latest, running)
         let task = Task { @MainActor in
             await before?.value
             guard mine == latest else { return }
-            await schedulePending(days: days, schedule: schedule, today: today, minute: minute, plannedWeeks: plannedWeeks)
+            await schedulePending(days: days, schedule: schedule, today: today, minute: minute, plannedWeeks: plannedWeeks, facts: facts)
         }
         running = task
         await task.value
     }
 
     @MainActor
-    private func schedulePending(days: [DayRecord], schedule: Schedule, today: DayKey, minute: Int, plannedWeeks: Set<DayKey>) async {
-        let reminders = ReminderPlanner.reminders(days: days, schedule: schedule, now: today, minute: minute) { plannedWeeks.contains($0) }
+    private func schedulePending(days: [DayRecord], schedule: Schedule, today: DayKey, minute: Int, plannedWeeks: Set<DayKey>, facts: ReminderFacts) async {
+        let plan = ReminderPlanner.plan(days: days, schedule: schedule, now: today, minute: minute, facts: facts) { plannedWeeks.contains($0) }
+        let reminders = plan.reminders
         let wanted = Set(reminders.map(\.id))
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         // A snooze belongs to the user. It goes only when its item is done.
         let open = Set(wanted.map { "snooze-" + $0 })
         center.removePendingNotificationRequests(withIdentifiers: pending.filter { id in
-            id.hasPrefix("snooze-") ? !open.contains(id) && !stillOpen(String(id.dropFirst(7)), days) : !wanted.contains(id)
+            id.hasPrefix("snooze-") ? !open.contains(id) && !ReminderPlanner.isOpen(String(id.dropFirst(7)), days: days, lastMeasured: facts.lastMeasured) : !wanted.contains(id) && !plan.leavesAlone(id)
         })
         for r in reminders {
             let c = UNMutableNotificationContent()
@@ -68,14 +75,6 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             try? await center.add(UNNotificationRequest(identifier: r.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: false)))
         }
         await addSafetyNets(after: today)
-    }
-
-    @MainActor
-    private func stillOpen(_ id: String, _ days: [DayRecord]) -> Bool {
-        days.contains { d in
-            d.meals.contains { id == "\(d.day)-meal-\($0.slot.rawValue)" && !$0.isSettled }
-                || d.activities.contains { id == "\(d.day)-activity-\($0.id)" && $0.status == .planned }
-        }
     }
 
     /// Reminders cover a week. If the app stays shut that long, one last note says so.
@@ -126,7 +125,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             guard let c = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
             let base = request.identifier.hasPrefix("snooze-") ? String(request.identifier.dropFirst(7)) : request.identifier
             try? await center.add(UNNotificationRequest(identifier: "snooze-" + base, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1800, repeats: false)))
-        case UNNotificationDefaultActionIdentifier: Router.shared.open(kind: request.content.categoryIdentifier)
+        case UNNotificationDefaultActionIdentifier: Router.shared.open(kind: request.content.categoryIdentifier, target: target, day: day)
         default: break
         }
     }

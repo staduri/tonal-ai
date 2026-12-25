@@ -11,6 +11,32 @@ struct TodayView: View {
     private func show(_ s: Sheet) { (sheetDay, sheet) = (store.today, s) }
     @State private var backup = BackupService.shared
 
+    @State private var router = Router.shared
+
+    /// Opens what a reminder asked for. Waits for a sheet that's already up, so nothing half typed is lost.
+    private func showRequested() async {
+        guard let r = router.request else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<120 where Self.isCovered && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(500)) }
+        guard !Task.isCancelled, router.request == r else { return }
+        if !Self.isCovered {
+            sheetDay = r.day
+            switch r.place {
+            case .meal(let slot): opened = slot
+            case .measure: sheet = .measure
+            case .settings: sheet = .settings
+            // An empty day has nothing to close out, only things to add.
+            case .closeOut: sheet = NextUpEngine.isEmpty(store.day(r.day)) ? .extras : .closeOut
+            default: break
+            }
+        }
+        router.request = nil
+    }
+
+    private static var isCovered: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
+    }
+
     enum Sheet: String, Identifiable { case settings, extras, measure, closeOut, build; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
@@ -31,6 +57,7 @@ struct TodayView: View {
             .background(Color.canvas)
             .navigationTitle(store.today.weekday.name)
             .refreshable { await store.refresh() }
+            .task(id: router.request) { await showRequested() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { show(.settings) }

@@ -102,8 +102,8 @@ public enum NextUpEngine {
         out += due.sorted { $0.start > $1.start }.map(\.card)
 
         if planning, dinnerOpen { out.append(.planNextWeek) }
-        if day.day.weekday.rawValue >= Weekday.saturday.rawValue, now >= morning, now < noon,
-           isStale(c.lastMeasured, on: day.day, after: 14) { out.append(.measure) }
+        if day.day.weekday == s.options.measureWeekday, now >= s.options.measureCardOpens, now < s.options.measureCardCloses,
+           isStale(c.lastMeasured, on: day.day, after: s.options.measureGap) { out.append(.measure) }
         if now >= s.closeOut, !day.closed, hasOpenEnds(day) { out.append(.closeDay) }
         if now < s.closeOut { out += late }
 
@@ -137,7 +137,7 @@ public enum NextUpEngine {
     /// Minutes at which the card can change, for the widget's timeline.
     public static func changePoints(_ c: NextUpContext) -> [Int] {
         let s = c.schedule
-        var points: Set<Int> = [morning, noon, planningOpens, s.closeOut, s.breakfast]
+        var points: Set<Int> = [morning, noon, planningOpens, s.closeOut, s.breakfast, s.options.measureCardOpens, s.options.measureCardCloses]
         for m in c.today.meals { points.insert(s.start(of: m.slot) - lead) }
         for a in c.today.activities {
             points.insert(s.start(of: a) - lead)
@@ -150,14 +150,14 @@ public enum NextUpEngine {
 // MARK: - Reminders
 
 public struct Reminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut }
+    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut, measure, stale }
     public var id: String
     public var kind: Kind
     public var day: DayKey
     public var minute: Int
     public var title: String
     public var body: String
-    /// Meal slot or activity id, for the notification's action buttons.
+    /// Meal slot, activity id or data source, for the notification's action buttons.
     public var target: String
 }
 
@@ -166,7 +166,11 @@ public enum ReminderPlanner {
     public static let cap = 56
 
     /// At most one reminder per item, only for things still open, soonest first.
-    public static func reminders(days: [DayRecord], schedule s: Schedule, now: DayKey, minute: Int, weekPlanned: (DayKey) -> Bool) -> [Reminder] {
+    public static func reminders(days: [DayRecord], schedule: Schedule, now: DayKey, minute: Int, weekPlanned: (DayKey) -> Bool) -> [Reminder] {
+        plan(days: days, schedule: schedule, now: now, minute: minute, facts: ReminderFacts(), weekPlanned: weekPlanned).reminders
+    }
+
+    public static func plan(days: [DayRecord], schedule s: Schedule, now: DayKey, minute: Int, facts: ReminderFacts, weekPlanned: (DayKey) -> Bool) -> ReminderPlan {
         var out: [Reminder] = []
         for d in days where d.day >= now && !d.closed {
             if s.remindMeals {
@@ -179,23 +183,23 @@ public enum ReminderPlanner {
             }
             if s.remindActivities {
                 for a in d.activities where a.status == .planned {
-                    let start = s.start(of: a)
-                    out.append(Reminder(id: "\(d.day)-activity-\(a.id)", kind: .activity, day: d.day, minute: max(0, start - 15),
-                                        title: a.isOnTonal ? "\(a.title) on Tonal" : a.title,
-                                        body: "\(a.minutes) min planned for \(clock(start)).", target: a.id.uuidString))
+                    let start = s.start(of: a), at = max(0, start - s.options.activityLead)
+                    let name = a.isOnTonal ? "\(a.title) on Tonal" : a.title
+                    out.append(Reminder(id: "\(d.day)-activity-\(a.id)", kind: .activity, day: d.day, minute: at,
+                                        title: at == start ? "\(name) starts now" : "\(name) at \(clock(start))",
+                                        body: "\(a.minutes) min planned.", target: a.id.uuidString))
                 }
             }
             if s.remindWeekly, d.day.weekday == .sunday, !weekPlanned(d.day.adding(1)) {
                 out.append(Reminder(id: "\(d.day)-plan", kind: .planWeek, day: d.day, minute: 17 * 60,
                                     title: "Plan next week", body: "Check next week's workouts and meals.", target: d.day.adding(1).description))
             }
-            if s.remindCloseOut, NextUpEngine.hasOpenEnds(d) {
+            if s.remindCloseOut, needsLog(d) {
                 out.append(Reminder(id: "\(d.day)-close", kind: .closeOut, day: d.day, minute: s.closeOut,
-                                    title: "Close out today", body: "Check off anything you missed.", target: d.day.description))
+                                    title: "Log your day", body: logBody(d), target: d.day.description))
             }
         }
-        return Array(out.filter { $0.day > now || $0.minute > minute }
-            .sorted { ($0.day, $0.minute) < ($1.day, $1.minute) }.prefix(cap))
+        return fit(out, days: days, schedule: s, now: now, minute: minute, facts: facts)
     }
 
     static func list(_ names: [String]) -> String {
