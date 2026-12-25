@@ -9,8 +9,11 @@ public struct RecordedWorkout: Hashable, Sendable {
     public var kcal: Double?
     public var km: Double?
     public var fromTonal: Bool
+    /// What Apple Health calls it, for kinds Lilac files under "other".
+    public var name: String?
 
-    public init(id: String, kind: ActivityKind, start: Date, end: Date, kcal: Double? = nil, km: Double? = nil, fromTonal: Bool = false) {
+    public init(id: String, kind: ActivityKind, start: Date, end: Date, kcal: Double? = nil, km: Double? = nil, fromTonal: Bool = false, name: String? = nil) {
+        self.name = name
         self.id = id
         self.kind = kind
         self.start = start
@@ -21,6 +24,12 @@ public struct RecordedWorkout: Hashable, Sendable {
     }
 
     public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
+
+    /// "Other" only matches its own name, so a tennis match never ticks off a golf round.
+    func isSameKind(_ kind: ActivityKind, name other: String?) -> Bool {
+        guard self.kind == kind else { return false }
+        return kind != .other || name.map { $0.caseInsensitiveCompare((other ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame } ?? false
+    }
 
     func overlaps(_ other: RecordedWorkout) -> Bool {
         let shared = min(end, other.end).timeIntervalSince(max(start, other.start))
@@ -35,7 +44,7 @@ public enum WorkoutMatcher {
     static func groups(_ workouts: [RecordedWorkout]) -> [[RecordedWorkout]] {
         var out: [[RecordedWorkout]] = []
         for w in workouts.sorted(by: { $0.start < $1.start }) {
-            if let i = out.firstIndex(where: { $0.contains { $0.kind == w.kind && $0.overlaps(w) } }) {
+            if let i = out.firstIndex(where: { $0.contains { $0.isSameKind(w.kind, name: w.name) && $0.overlaps(w) } }) {
                 out[i].append(w)
             } else {
                 out.append([w])
@@ -61,16 +70,26 @@ public enum WorkoutMatcher {
                 continue
             }
             if lead.kind == .walk, lead.minutes < 10 { continue }
-            let open = day.activities.firstIndex { $0.kind == lead.kind && $0.status == .planned }
-                ?? day.activities.firstIndex { $0.kind == lead.kind && $0.completion?.externalID == nil }
+            let open = planned(for: lead, in: day)
+                ?? day.activities.firstIndex { lead.isSameKind($0.kind, name: $0.name) && $0.completion?.externalID == nil }
+                // A dog walk recorded as a hike is still the dog walk.
+                ?? (lead.kind == .hike ? day.activities.firstIndex { $0.kind == .walk && $0.status == .planned } : nil)
             if let i = open {
                 day.activities[i].status = .done
                 day.activities[i].completion = completion
             } else if lead.kind != .walk {
                 // Off-plan training still counts. Extra strolls would only be noise.
-                day.activities.append(PlannedActivity(kind: lead.kind, minutes: Int(lead.minutes.rounded()), status: .done, completion: completion))
+                day.activities.append(PlannedActivity(kind: lead.kind, minutes: Int(lead.minutes.rounded()), status: .done, completion: completion, name: lead.name))
             }
         }
         return day
+    }
+
+    /// The planned session this recording belongs to. With several of a kind that all have a set time, the closest one.
+    private static func planned(for w: RecordedWorkout, in day: DayRecord) -> Int? {
+        let open = day.activities.indices.filter { day.activities[$0].status == .planned && w.isSameKind(day.activities[$0].kind, name: day.activities[$0].name) }
+        guard open.count > 1, open.allSatisfy({ day.activities[$0].startMinute != nil }) else { return open.first }
+        let began = w.start.minuteOfDay()
+        return open.min { abs(day.activities[$0].startMinute! - began) < abs(day.activities[$1].startMinute! - began) }
     }
 }

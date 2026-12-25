@@ -198,16 +198,16 @@ private func at(_ h: Int, _ m: Int = 0) -> Int { h * 60 + m }
     }
 
     @Test func builderStaysOnFocusAndVariesByWeek() throws {
-        let one = try #require(TonalWorkoutBuilder.build(focus: .chestTriceps, minutes: 40, movements: movements, seed: 1))
+        let one = try #require(TonalWorkoutBuilder.build(WorkoutTarget(.chestTriceps), minutes: 40, movements: movements, seed: 1))
         #expect(one.exercises.count == 8)
         #expect(Set(one.exercises.map(\.movementID)).count == 8)
         #expect(one.exercises.allSatisfy { ["Chest", "Triceps", "Shoulders"].contains($0.muscles[0]) })
         #expect(!one.exercises.contains { ["floor", "old"].contains($0.movementID) })
-        #expect(one.exercises.map(\.movementID) == TonalWorkoutBuilder.build(focus: .chestTriceps, minutes: 40, movements: movements, seed: 1)?.exercises.map(\.movementID))
-        #expect((2...9).contains { TonalWorkoutBuilder.build(focus: .chestTriceps, minutes: 40, movements: movements, seed: $0)?.exercises.map(\.movementID) != one.exercises.map(\.movementID) })
-        let light = try #require(TonalWorkoutBuilder.build(focus: .chestTriceps, minutes: 40, movements: movements, seed: 1, light: true))
+        #expect(one.exercises.map(\.movementID) == TonalWorkoutBuilder.build(WorkoutTarget(.chestTriceps), minutes: 40, movements: movements, seed: 1)?.exercises.map(\.movementID))
+        #expect((2...9).contains { TonalWorkoutBuilder.build(WorkoutTarget(.chestTriceps), minutes: 40, movements: movements, seed: $0)?.exercises.map(\.movementID) != one.exercises.map(\.movementID) })
+        let light = try #require(TonalWorkoutBuilder.build(WorkoutTarget(.chestTriceps), minutes: 40, movements: movements, seed: 1, light: true))
         #expect(light.totalSets < one.totalSets)
-        #expect(TonalWorkoutBuilder.build(focus: .lowerCore, minutes: 40, movements: [], seed: 1) == nil)
+        #expect(TonalWorkoutBuilder.build(WorkoutTarget(.lowerCore), minutes: 40, movements: [], seed: 1) == nil)
     }
 
     @Test func movementsDecodeWithMissingFields() throws {
@@ -232,10 +232,10 @@ private func at(_ h: Int, _ m: Int = 0) -> Int { h * 60 + m }
 
     @Test func workoutsCannotInventMovements() throws {
         let pool = (0..<5).map { TonalMovement(id: "m\($0)", name: "Move \($0)", muscleGroups: ["Chest"]) }
-        let draft = try AI.parseWorkout(#"{"exercises":[{"n":0,"sets":9,"amount":100,"block":0},{"n":0,"sets":3,"amount":10},{"n":99,"sets":3,"amount":10},{"n":1,"sets":3,"amount":10,"block":0},{"n":2,"sets":3,"amount":10}]}"#, focus: .chestTriceps, candidates: pool)
+        let draft = try AI.parseWorkout(#"{"exercises":[{"n":0,"sets":9,"amount":100,"block":0},{"n":0,"sets":3,"amount":10},{"n":99,"sets":3,"amount":10},{"n":1,"sets":3,"amount":10,"block":0},{"n":2,"sets":3,"amount":10}]}"#, target: WorkoutTarget(.chestTriceps), candidates: pool)
         #expect(draft.exercises.map(\.movementID) == ["m0", "m1", "m2"])
         #expect(draft.exercises[0].sets == 5 && draft.exercises[0].amount == 20)
-        #expect(throws: AI.Failure.unusable) { try AI.parseWorkout(#"{"exercises":[{"n":50,"sets":3,"amount":10}]}"#, focus: .chestTriceps, candidates: pool) }
+        #expect(throws: AI.Failure.unusable) { try AI.parseWorkout(#"{"exercises":[{"n":50,"sets":3,"amount":10}]}"#, target: WorkoutTarget(.chestTriceps), candidates: pool) }
     }
 }
 

@@ -123,19 +123,26 @@ actor TonalService {
         return id
     }
 
-    /// The movement library changes rarely, so it is kept for a week.
+    /// The movement library changes rarely, so it is kept for a week. After that an old copy still beats none,
+    /// so a workout can be prepared offline or signed out.
     func movements() async throws -> [TonalMovement] {
         if let movementCache { return movementCache }
         let file = URL.cachesDirectory.appending(path: "tonal-movements.json")
+        let saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([TonalMovement].self, from: $0) } ?? []
         if let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-           modified > Date.now.addingTimeInterval(-7 * 86_400), let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode([TonalMovement].self, from: data), !saved.isEmpty {
+           modified > Date.now.addingTimeInterval(-7 * 86_400), !saved.isEmpty {
             movementCache = saved
             return saved
         }
-        let fresh = try decode([TonalMovement].self, try await call("GET", "/movements"))
-        // Tonal sometimes answers with an empty list; never remember that.
-        guard !fresh.isEmpty else { throw ServiceError.unreadable("Tonal") }
+        let fresh: [TonalMovement]
+        do {
+            fresh = try decode([TonalMovement].self, try await call("GET", "/movements"))
+            // Tonal sometimes answers with an empty list; never remember that.
+            guard !fresh.isEmpty else { throw ServiceError.unreadable("Tonal") }
+        } catch {
+            if !saved.isEmpty { return saved }
+            throw error
+        }
         movementCache = fresh
         try? JSONEncoder().encode(fresh).write(to: file, options: .atomic)
         return fresh
@@ -189,17 +196,24 @@ actor TonalService {
         return Int((try decode(Reply.self, try await call("POST", "/user-workouts/estimate", json: body)).duration / 60).rounded())
     }
 
+    private struct Listed: Decodable { var id: String; var title: String? }
+
+    private func recentWorkouts() async throws -> [Listed] {
+        try decode([Listed].self, try await call("GET", "/user-workouts", headers: ["x-paginate-offset": "0", "x-paginate-limit": "50"]))
+    }
+
+    /// Titles already on Tonal. A new workout needs its own, because an unclear send is settled by looking for its title.
+    func recentTitles() async throws -> Set<String> { Set(try await recentWorkouts().compactMap(\.title)) }
+
     /// Creates the workout once. When an earlier attempt ended unclearly, looks for it on Tonal by its
     /// dated title first, so a dropped connection never leaves two copies.
     func create(title: String, exercises: [ExercisePick], checkFirst: Bool) async throws -> String {
-        struct Workout: Decodable { var id: String; var title: String? }
         if checkFirst {
-            let mine = try decode([Workout].self, try await call("GET", "/user-workouts", headers: ["x-paginate-offset": "0", "x-paginate-limit": "50"]))
-            if let existing = mine.first(where: { $0.title == title }) { return existing.id }
+            if let existing = try await recentWorkouts().first(where: { $0.title == title }) { return existing.id }
         }
         struct Body: Encodable { var title: String; var sets: [TonalSet]; var createdSource = "WorkoutBuilder"; var shortDescription = "Made with Lilac"; var description = "" }
         let body = try JSONEncoder().encode(Body(title: title, sets: TonalWorkoutBuilder.sets(for: exercises)))
-        return try decode(Workout.self, try await call("POST", "/user-workouts", json: body)).id
+        return try decode(Listed.self, try await call("POST", "/user-workouts", json: body)).id
     }
 }
 

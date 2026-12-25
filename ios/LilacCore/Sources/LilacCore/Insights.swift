@@ -49,6 +49,9 @@ public struct WeekSummary: Hashable, Sendable {
     public var walksPlanned = 0
     /// Days with enough logged for their totals to mean something.
     public var loggedDays = 0
+    /// Yoga, stretching and anything else that isn't strength, cardio or a walk.
+    public var otherPlanned = 0
+    public var otherDone = 0
     public var elapsedDays = 0
     public var averageKcal: Double?
     public var averageProtein: Double?
@@ -70,7 +73,8 @@ public struct WeekSummary: Hashable, Sendable {
                 switch a.kind {
                 case .strength: sessionsPlanned += 1; sessionsDone += done ? 1 : 0
                 case .walk: walksPlanned += 1; walksDone += done ? 1 : 0
-                case .run, .bike, .swim: cardioPlanned += 1; cardioDone += done ? 1 : 0
+                case _ where a.kind.isCardio: cardioPlanned += 1; cardioDone += done ? 1 : 0
+                default: otherPlanned += 1; otherDone += done ? 1 : 0
                 }
             }
         }
@@ -93,6 +97,7 @@ public struct WeekSummary: Hashable, Sendable {
     public func facts(target: Macros) -> String {
         var lines = ["Strength sessions: \(sessionsDone) of \(sessionsPlanned)", "Cardio: \(cardioDone) of \(cardioPlanned)",
                      "Dog walks: \(walksDone) of \(walksPlanned)", "Days fully logged: \(loggedDays) of \(elapsedDays)"]
+        if otherPlanned > 0 { lines.append("Other activities: \(otherDone) of \(otherPlanned)") }
         if let averageKcal, let averageProtein {
             lines.append("Average on logged days: \(Int(averageKcal)) kcal (target \(Int(target.kcal))), \(Int(averageProtein)) g protein (target \(Int(target.protein)))")
         }

@@ -16,6 +16,7 @@ final class AppStore {
     private(set) var measurements: [BodyMeasurement] = []
     private(set) var plannedWeeks: Set<DayKey> = []
     private(set) var recentExtras: [ExtraFood] = []
+    private(set) var savedWorkouts: [SavedWorkout] = []
     private(set) var onboarded = false
     private(set) var health = HealthService.Snapshot()
     private var healthLoaded = false
@@ -63,6 +64,7 @@ final class AppStore {
         foods = try db.get(.setting, "foods", as: [Food].self) ?? foods
         plannedWeeks = try db.get(.setting, "plannedWeeks", as: Set<DayKey>.self) ?? []
         recentExtras = try db.get(.setting, "recentExtras", as: [ExtraFood].self) ?? []
+        savedWorkouts = try db.get(.setting, "savedWorkouts", as: [SavedWorkout].self) ?? []
         onboarded = try db.get(.setting, "onboarded", as: Bool.self) ?? false
         measurements = try db.all(.measurement, as: BodyMeasurement.self).sorted { $0.day > $1.day }
         days = Dictionary(try db.all(.day, as: DayRecord.self).map { ($0.day, $0) }, uniquingKeysWith: { a, _ in a })
@@ -212,6 +214,17 @@ final class AppStore {
         setting("plannedWeeks", weeks) { plannedWeeks = weeks }
     }
 
+    /// Adds a saved workout, or replaces the one with the same id.
+    func saveWorkout(_ w: SavedWorkout) {
+        let all = savedWorkouts.contains { $0.id == w.id } ? savedWorkouts.map { $0.id == w.id ? w : $0 } : savedWorkouts + [w]
+        setting("savedWorkouts", all) { savedWorkouts = all }
+    }
+
+    func deleteWorkout(_ id: UUID) {
+        let all = savedWorkouts.filter { $0.id != id }
+        setting("savedWorkouts", all) { savedWorkouts = all }
+    }
+
     // MARK: Profile
 
     func setProfile(_ p: Profile) { setting("profile", p) { profile = p } }
@@ -270,7 +283,7 @@ final class AppStore {
 
     func archive() -> Archive {
         Archive(createdAt: .now, profile: profile, schedule: schedule, usualWeek: usualWeek, foods: foods,
-                days: days.values.sorted { $0.day < $1.day }, measurements: measurements, plannedWeeks: plannedWeeks.sorted())
+                days: days.values.sorted { $0.day < $1.day }, measurements: measurements, plannedWeeks: plannedWeeks.sorted(), savedWorkouts: savedWorkouts)
     }
 
     /// Replaces everything in one transaction. On failure the current data stays.
@@ -287,6 +300,7 @@ final class AppStore {
             try db.put(.setting, "usualWeek", a.usualWeek)
             try db.put(.setting, "foods", a.foods)
             try db.put(.setting, "plannedWeeks", Set(a.plannedWeeks))
+            try db.put(.setting, "savedWorkouts", a.savedWorkouts ?? [])
             try db.put(.setting, "onboarded", true)
             for d in a.days { try db.put(.day, d.id, d) }
             for m in a.measurements { try db.put(.measurement, m.id.uuidString, m) }
