@@ -142,6 +142,27 @@ private func at(_ h: Int, _ m: Int = 0) -> Int { h * 60 + m }
         #expect(NextUpEngine.next(c, minute: at(10)) == .emptyPlan)
     }
 
+    @Test func blankDaysNeverClaimEverythingWasLogged() {
+        var c = NextUpContext(today: DayRecord(day: wednesday, meals: [], activities: []), schedule: schedule)
+        c.today.extras = [ExtraFood(name: "Chai", macros: .zero)]
+        #expect(NextUpEngine.next(c, minute: at(10)) == .emptyPlan)
+        // "Later" on the weigh-in moves on instead of showing it again.
+        #expect(NextUpEngine.next(c, minute: at(6)) == .weighIn)
+        c.later = ["weighIn"]
+        #expect(NextUpEngine.next(c, minute: at(6)) == .emptyPlan)
+        // With a usual week it's a day off, not a new phone.
+        c.hasUsual = true
+        #expect(NextUpEngine.next(c, minute: at(10)) == .allDone)
+        #expect(NextUpEngine.isEmpty(c.today))
+    }
+
+    @Test func widgetFilesFromBeforeHasUsualStillOpen() throws {
+        let old = NextUpContext(today: DayRecord(day: wednesday, meals: [], activities: []), schedule: schedule)
+        let data = try JSONEncoder().encode(old)
+        #expect(!String(decoding: data, as: UTF8.self).contains("hasUsual"))
+        #expect(try JSONDecoder().decode(NextUpContext.self, from: data) == old)
+    }
+
     @Test func remindersStayUnderTheSystemCapAndSkipDoneThings() {
         var days = (0..<14).map { SampleWeek.usualWeek.makeDay(wednesday.adding($0)) }
         days[0].eatAll(.lunch)

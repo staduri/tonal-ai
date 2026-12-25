@@ -70,6 +70,13 @@ struct MealSection: View {
     @State private var adding = false
 
     private var usual: Meal? { store.usualWeek.meals.first { $0.slot == meal.slot } }
+    private func makeUsual() {
+        var week = store.usualWeek
+        week.meals.removeAll { $0.slot == meal.slot }
+        week.meals.append(meal.freshCopy())
+        week.meals.sort { MealSlot.allCases.firstIndex(of: $0.slot)! < MealSlot.allCases.firstIndex(of: $1.slot)! }
+        store.setUsualWeek(week)
+    }
     private var isUsual: Bool { usual.map { meal.samePlan(as: $0) } ?? false }
 
     var body: some View {
@@ -91,14 +98,8 @@ struct MealSection: View {
                         Button("Skip this meal", systemImage: "minus.circle") { store.edit(day) { $0.update(meal.slot) { $0.skipped = true } } }
                     }
                     if !isUsual {
-                        Button("Make this my usual \(meal.slot.name.lowercased())", systemImage: "repeat") {
-                            var week = store.usualWeek
-                            week.meals.removeAll { $0.slot == meal.slot }
-                            week.meals.append(meal.freshCopy())
-                            week.meals.sort { MealSlot.allCases.firstIndex(of: $0.slot)! < MealSlot.allCases.firstIndex(of: $1.slot)! }
-                            store.setUsualWeek(week)
-                        }
-                        if day >= store.today, !meal.hasAnyCheck, let usual {
+                        Button("Make this my usual \(meal.slot.name.lowercased())", systemImage: "repeat", action: makeUsual)
+                        if day >= store.today, !meal.hasAnyCheck, let usual, !usual.items.isEmpty {
                             Button("Back to my usual", systemImage: "arrow.uturn.backward") { store.edit(day) { $0.update(meal.slot) { $0 = usual.freshCopy() } } }
                         }
                     }
@@ -115,6 +116,10 @@ struct MealSection: View {
             } else {
                 Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
                 if meal.skipped { Text("Skipped").font(.footnote).foregroundStyle(Color.muted) }
+                // Without a usual, tomorrow starts blank again, so say so in plain sight.
+                else if usual?.items.isEmpty ?? true {
+                    Button("Make this my usual \(meal.slot.name.lowercased())", systemImage: "repeat", action: makeUsual).font(.subheadline.weight(.semibold))
+                }
             }
         }
         .sheet(isPresented: $adding) {
@@ -218,7 +223,7 @@ struct AddFoodSheet: View {
                             }
                             .foregroundStyle(Color.ink)
                             .swipeActions {
-                                Button("Delete", role: .destructive) { store.deleteFood(f) }
+                                Button("Delete", role: .destructive) { store.deleteFood(f) }.tint(.red)
                                 Button("Edit") { path = [.edit(f)] }.tint(.lavender)
                             }
                         }

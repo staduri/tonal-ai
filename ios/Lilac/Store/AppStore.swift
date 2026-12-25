@@ -152,7 +152,8 @@ final class AppStore {
         // The widget keeps this on disk, so it gets no Health numbers, only whether a weigh-in is recent.
         let recent = lastWeight.map { $0.days(until: key) < 7 } ?? false
         return NextUpContext(today: day(key).withoutHealthData(), schedule: schedule, lastWeighIn: recent ? key : nil, lastMeasured: lastTape,
-                             nextWeekPlanned: plannedWeeks.contains(key.weekStart.adding(7)), later: later[key.description] ?? [])
+                             nextWeekPlanned: plannedWeeks.contains(key.weekStart.adding(7)), later: later[key.description] ?? [],
+                             hasUsual: usualWeek.days.contains { !$0.activities.isEmpty } || usualWeek.meals.contains { !$0.items.isEmpty })
     }
 
     var nextUp: NextUp { NextUpEngine.next(context(for: today), minute: minute) }

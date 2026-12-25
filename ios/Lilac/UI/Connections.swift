@@ -248,7 +248,7 @@ struct RestoreButton: View {
             } message: { Text("This backup was made with a key that isn't on this iPhone.") }
         if offersUndo, BackupService.shared.canUndoRestore {
             Button("Undo the last restore") {
-                do { try BackupService.shared.undoRestore(); done() } catch { message = error.localizedDescription }
+                do { try BackupService.shared.undoRestore(); done(); message = "Your earlier data is back. Undo again to return to the backup." } catch { message = error.localizedDescription }
             }
         }
     }

@@ -38,15 +38,18 @@ public struct NextUpContext: Codable, Hashable, Sendable {
     public var nextWeekPlanned: Bool
     /// Keys the user pushed back with "Later" today.
     public var later: Set<String>
+    /// Whether a usual week exists, so a blank day is a day off and not a new phone. Optional: older widget files lack it.
+    public var hasUsual: Bool?
 
     public init(today: DayRecord, schedule: Schedule, lastWeighIn: DayKey? = nil, lastMeasured: DayKey? = nil,
-                nextWeekPlanned: Bool = false, later: Set<String> = []) {
+                nextWeekPlanned: Bool = false, later: Set<String> = [], hasUsual: Bool? = nil) {
         self.today = today
         self.schedule = schedule
         self.lastWeighIn = lastWeighIn
         self.lastMeasured = lastMeasured
         self.nextWeekPlanned = nextWeekPlanned
         self.later = later
+        self.hasUsual = hasUsual
     }
 }
 
@@ -59,12 +62,15 @@ public enum NextUpEngine {
 
     public static func next(_ c: NextUpContext, minute now: Int) -> NextUp {
         let first = candidates(c, minute: now)
+        if let card = first.first(where: { !c.later.contains($0.key) }) { return card }
+        if isEmpty(c.today) { return c.hasUsual == true ? .allDone : .emptyPlan }
         // "Later" only reorders: when everything left was pushed back, show it rather than claim the day is done.
-        return first.first { !c.later.contains($0.key) } ?? first.first ?? (isEmpty(c.today) ? .emptyPlan : .allDone)
+        return first.first ?? .allDone
     }
 
-    static func isEmpty(_ day: DayRecord) -> Bool {
-        day.meals.allSatisfy(\.items.isEmpty) && day.activities.isEmpty && day.extras.isEmpty
+    /// Nothing planned. Extras are eaten, not planned, so they don't count.
+    public static func isEmpty(_ day: DayRecord) -> Bool {
+        day.meals.allSatisfy(\.items.isEmpty) && day.activities.isEmpty
     }
 
     static func candidates(_ c: NextUpContext, minute now: Int) -> [NextUp] {
@@ -181,7 +187,7 @@ public enum ReminderPlanner {
             }
             if s.remindWeekly, d.day.weekday == .sunday, !weekPlanned(d.day.adding(1)) {
                 out.append(Reminder(id: "\(d.day)-plan", kind: .planWeek, day: d.day, minute: 17 * 60,
-                                    title: "Plan next week", body: "Your usual week is ready to check.", target: d.day.adding(1).description))
+                                    title: "Plan next week", body: "Check next week's workouts and meals.", target: d.day.adding(1).description))
             }
             if s.remindCloseOut, NextUpEngine.hasOpenEnds(d) {
                 out.append(Reminder(id: "\(d.day)-close", kind: .closeOut, day: d.day, minute: s.closeOut,

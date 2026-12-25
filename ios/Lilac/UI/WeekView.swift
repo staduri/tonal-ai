@@ -17,7 +17,7 @@ struct WeekView: View {
     private var unbuilt: Int { toBuild.flatMap(\.activities).count { $0.kind == .strength && $0.status == .planned && $0.workout?.tonalID == nil } }
     private var reviewed: Bool { store.plannedWeeks.contains(start) }
     /// Nobody has planned anything yet, so these aren't rest days.
-    private var isEmpty: Bool { !reviewed && records.allSatisfy(\.activities.isEmpty) }
+    private var isEmpty: Bool { !reviewed && records.allSatisfy(NextUpEngine.isEmpty) }
     private var isPast: Bool { start < store.today.weekStart }
 
     var body: some View {
@@ -86,7 +86,8 @@ struct WeekView: View {
     /// Meals that differ from the usual week, so a changed day stands out.
     private func changedMeals(_ d: DayRecord) -> [String] {
         d.meals.compactMap { m in
-            guard let usual = store.usualWeek.meals.first(where: { $0.slot == m.slot }), !m.samePlan(as: usual) else { return nil }
+            let usual = store.usualWeek.meals.first { $0.slot == m.slot } ?? Meal(slot: m.slot, items: [])
+            guard !m.samePlan(as: usual) else { return nil }
             return m.title ?? (m.items.isEmpty ? "No \(m.slot.name.lowercased())" : "Own \(m.slot.name.lowercased())")
         }
     }
@@ -285,7 +286,7 @@ struct BuildWorkoutsView: View {
                             ForEach(draft.exercises) { e in
                                 ExerciseLine(pick: e).swipeActions {
                                     if draft.sending != true, draft.tonalID == nil {
-                                    Button("Remove", role: .destructive) { job.draft?.exercises.removeAll { $0.id == e.id } }
+                                    Button("Remove", role: .destructive) { job.draft?.exercises.removeAll { $0.id == e.id } }.tint(.red)
                                     Button("Swap") { swap(e, in: job.id) }.tint(.lavender)
                                     }
                                 }

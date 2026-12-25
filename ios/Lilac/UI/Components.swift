@@ -300,7 +300,7 @@ struct OptionalNumber: View {
             HStack(spacing: 4) {
                 DecimalField(title: title, value: $value)
                     .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(Color.muted).frame(minWidth: 24, alignment: .leading)
+                Text(unit).foregroundStyle(Color.muted)
             }
         }
     }
