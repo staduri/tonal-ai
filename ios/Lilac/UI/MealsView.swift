@@ -26,6 +26,7 @@ struct MealsView: View {
             .navigationTitle(day == store.today ? "Meals" : day.long)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { NavigationLink { HistoryView() } label: { Label("History", systemImage: "calendar") } }
+                ToolbarItem(placement: .topBarTrailing) { NavigationLink { UsualsView() } label: { Label("Your usuals", systemImage: "repeat") } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Bring in a Nuven meal", systemImage: "square.and.arrow.down") { importing = true }
                 }
