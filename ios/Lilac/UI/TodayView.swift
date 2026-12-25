@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var phase
     @State private var sheet: Sheet?
     @State private var opened: MealSlot?
     /// The day a sheet was opened on, so one left open past midnight still belongs to that day.
@@ -38,7 +39,7 @@ struct TodayView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
-    enum Sheet: String, Identifiable { case settings, sources, tonal, extras, measure, weigh, closeOut, build; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, sources, connections, backups, recoveryKey, tonal, extras, measure, weigh, closeOut, build; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
 
@@ -59,6 +60,7 @@ struct TodayView: View {
             .navigationTitle(store.today.weekday.name)
             .refreshable { await store.refresh() }
             .task(id: router.request) { await showRequested() }
+            .onChange(of: phase, initial: true) { if phase == .active { backup.cameForward() } }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { NavigationLink { HistoryView() } label: { Label("History", systemImage: "clock.arrow.circlepath") } }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -69,7 +71,10 @@ struct TodayView: View {
             .sheet(item: $sheet) { s in
                 switch s {
                 case .settings: SettingsView()
-                case .sources: SettingsView(showsSources: true)
+                case .sources: SettingsView(opensAt: .notifications, showsSources: true)
+                case .connections: SettingsView(opensAt: .connections)
+                case .backups: SettingsView(opensAt: .backups)
+                case .recoveryKey: RecoveryKeySheet()
                 case .tonal: SignInSheet(service: .tonal).onDisappear { Task { await store.refresh() } }
                 case .extras: ExtrasSheet(day: sheetDay)
                 case .measure: MeasureSheet()
@@ -87,16 +92,17 @@ struct TodayView: View {
             notice("Tonal needs you to sign in again", "Lilac can't see your sessions until you do.", "dumbbell", opens: .tonal)
         }
         RemindersOffNotice()
-        if !backup.isOn {
-            notice("No backup yet", "Pick a folder so your log survives a lost phone.", "externaldrive.badge.exclamationmark")
-        } else if backup.isLate || backup.lastError != nil {
-            notice("Backup needs a look", backup.lastError ?? "The last one is more than 3 days old.", "externaldrive.badge.exclamationmark")
-        } else if let e = NuvenService.shared.expires, e < .now.addingTimeInterval(3 * 86_400) {
-            notice("Nuven sign-in ends soon", "Reconnect to keep importing meals.", "link")
+        if let n = backup.notice {
+            notice(n.title, n.detail, "externaldrive.badge.exclamationmark", opens: .backups)
+        } else {
+            SaveKeyNotice { show(.recoveryKey) }
+        }
+        if let e = NuvenService.shared.expires, e < .now.addingTimeInterval(3 * 86_400) {
+            notice("Nuven sign-in ends soon", "Reconnect to keep importing meals.", "link", opens: .connections)
         }
     }
 
-    private func notice(_ title: String, _ detail: String, _ symbol: String, opens: Sheet = .settings) -> some View {
+    private func notice(_ title: String, _ detail: String, _ symbol: String, opens: Sheet) -> some View {
         Button { show(opens) } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol).foregroundStyle(Color.lavender)

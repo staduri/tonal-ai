@@ -1,134 +1,165 @@
 import LilacCore
 import SwiftUI
-import UniformTypeIdentifiers
 
-struct ProfileFields: View {
-    @Binding var profile: Profile
-    var body: some View {
-        TextField("Name", text: $profile.name).textContentType(.givenName)
-        Picker("Body type for the tape formula", selection: $profile.sex) { Text("Male").tag(Sex.male); Text("Female").tag(Sex.female) }
-        number("Height", "cm", $profile.heightCm)
-        OptionalNumber(title: "Goal weight", unit: "kg", value: $profile.goalWeightKg)
-        OptionalNumber(title: "Goal body fat", unit: "%", value: $profile.goalBodyFat)
-        number("Calories a day", "kcal", $profile.kcalTarget)
+struct SettingsView: View {
+    enum Page: Hashable { case targets, connections, notifications, times, backups, ai, about }
+
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var path: [Page]
+    private let showsSources: Bool
+
+    /// `showsSources` scrolls Notifications to "When nothing arrives".
+    init(opensAt page: Page? = nil, showsSources: Bool = false) {
+        _path = State(initialValue: page.map { [$0] } ?? [])
+        self.showsSources = showsSources
     }
 
-    private func number(_ title: String, _ unit: String, _ v: Binding<Double>) -> some View {
-        OptionalNumber(title: title, unit: unit, value: Binding(get: { v.wrappedValue > 0 ? v.wrappedValue : nil }, set: { v.wrappedValue = $0 ?? 0 }))
+    var body: some View {
+        NavigationStack(path: $path) {
+            SettingsList()
+                .navigationDestination(for: Page.self) { page in
+                    Group {
+                        switch page {
+                        case .targets: TargetsView()
+                        case .connections: ConnectionsPage()
+                        case .notifications: NotificationsPage(showsSources: showsSources)
+                        case .times: UsualTimesPage()
+                        case .backups: BackupsPage()
+                        case .ai: AIPage()
+                        case .about: AboutPage()
+                        }
+                    }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .task { await store.checkNotifications() }
+        // "Last received" should be current. Its own task, so closing Settings doesn't cut a sync short.
+        .onChange(of: store.connectionsVersion, initial: true) { Task { await store.refresh() } }
     }
 }
 
-struct SettingsView: View {
+private struct SettingsList: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var profile = Profile()
-    @State private var schedule = Schedule()
-    @State private var loaded = false
-    @State private var importing = false
-    @State private var message: String?
-    /// Opens at "When nothing arrives" instead of the top.
-    var showsSources = false
+    @AppStorage(DeepSeekService.offKey) private var aiOff = false
+    @State private var backup = BackupService.shared
+
+    var body: some View {
+        Form {
+            Section {
+                row(.targets, "You and targets", "person.fill")
+                row(.connections, "Connections", "link", store.sources.tonalSignedOutOn != nil ? "Sign in to Tonal" : nil)
+            }
+            Section {
+                row(.notifications, "Notifications", "bell.fill", store.sources.notifications.map { $0 == .allowed ? nil : "Off" } ?? nil)
+                row(.times, "Usual times", "clock.fill")
+            }
+            Section {
+                row(.backups, "Backups and sharing", "externaldrive.fill", backup.notice != nil ? "Needs a look" : backup.isOn ? nil : "Off")
+                row(.ai, "Food and AI", "sparkles", aiOff ? "AI off" : nil)
+                row(.about, "About", "info.circle.fill")
+            }
+        }
+        .settingsPage("Settings")
+    }
+
+    private func row(_ page: SettingsView.Page, _ title: String, _ symbol: String, _ state: String? = nil) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(Color.lavender).frame(width: 28).accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 8)
+                if let state { Text(state).font(.subheadline).foregroundStyle(Color.muted).multilineTextAlignment(.trailing) }
+            }
+            .frame(minHeight: 36)
+        }
+    }
+}
+
+extension View {
+    func settingsPage(_ title: String) -> some View {
+        scrollContentBackground(.hidden).background(Color.canvas)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ConnectionsPage: View {
+    @Environment(AppStore.self) private var store
     @State private var signIn: SignInSheet.Service?
 
     var body: some View {
         let _ = store.connectionsVersion
-        NavigationStack {
-            ScrollViewReader { scroll in
-            Form {
-                Section("Connections") {
-                    TonalSignedOutRows { signIn = .tonal }
-                    ConnectionRows()
-                }
-                Section { BackupRows(); RestoreButton(done: { (profile, schedule) = (store.profile, store.schedule) }, offersUndo: true) } header: { Text("Backup") } footer: {
-                    Text("Backups are encrypted and leave out anything read from Apple Health, which syncs back by itself. Progress photos aren't in them either: they stay only on this iPhone.")
-                }
-                Section {
-                    ProfileFields(profile: $profile)
-                    share("Protein", $profile.proteinShare); share("Carbs", $profile.carbsShare); share("Fat", $profile.fatShare)
-                } header: { Text("You") } footer: {
-                    let total = Int(((profile.proteinShare + profile.carbsShare + profile.fatShare) * 100).rounded())
-                    if total != 100 { Text("Protein, carbs and fat add up to \(total)%. They should make 100%.").foregroundStyle(Color.rose) }
-                }
-                Section {
-                    if let state = store.sources.notifications, state != .allowed {
-                        Button("Turn on notifications") { Task { await Notifier.shared.turnOn() } }
-                    }
-                    Toggle("Lunch and dinner", isOn: $schedule.remindMeals)
-                    Toggle("Workouts and walks", isOn: $schedule.remindActivities)
-                    if schedule.remindActivities { ActivityLeadPicker(options: $schedule.options) }
-                    Toggle("Plan the week on Sunday", isOn: $schedule.remindWeekly)
-                    Toggle("Log your day, in the evening", isOn: $schedule.remindCloseOut)
-                } header: { Text("Reminders") } footer: {
-                    if schedule.remindMeals || schedule.remindCloseOut { Text("Meal and evening reminders pause after 3 days with nothing logged. They come back when you log something.") }
-                }
-                SummaryReminderSection(options: $schedule.options)
-                MeasureReminderSection(options: $schedule.options)
-                SourceReminderSection(options: $schedule.options)
-                Section("Usual times") {
-                    MinutePicker(title: "Breakfast", minute: $schedule.breakfast)
-                    MinutePicker(title: "Lunch", minute: $schedule.lunch)
-                    MinutePicker(title: "Snack", minute: $schedule.snack)
-                    MinutePicker(title: "Dinner", minute: $schedule.dinner)
-                    MinutePicker(title: "Strength", minute: $schedule.strength)
-                    MinutePicker(title: "Cardio", minute: $schedule.cardio)
-                    MinutePicker(title: "Dog walk", minute: $schedule.walk)
-                    MinutePicker(title: "Close-out", minute: $schedule.closeOut)
-                }
-                Section {
-                    if let data = try? PlanFile(usualWeek: store.usualWeek, foods: store.foods).data() {
-                        ShareLink("Send my usual week", item: SharedPlan(data: data), preview: SharePreview("Lilac plan"))
-                    }
-                    Button("Open a plan or history file") { importing = true }
-                        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { open($0) }
-                } header: { Text("Share") } footer: { Text("A plan file holds meals, foods and workouts only. AirDrop it to the other iPhone.") }
-                if let e = BuildInfo.expires {
-                    Section { LabeledContent("This build works until", value: e.formatted(date: .abbreviated, time: .omitted)) }
-                }
+        Form {
+            Section {
+                TonalSignedOutRows { signIn = .tonal }
+                ConnectionRows()
             }
-            .scrollContentBackground(.hidden).background(Color.canvas)
-            .task {
-                guard showsSources else { return }
-                // Again once rows above have settled. The Watch row is in the middle, with the section's title above it.
-                for wait in [100, 500] {
-                    try? await Task.sleep(for: .milliseconds(wait))
-                    scroll.scrollTo(DataSource.watch.rawValue, anchor: .center)
-                }
-            }
-            }
-            .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
         }
-        .onAppear {
-            guard !loaded else { return }
-            (profile, schedule, loaded) = (store.profile, store.schedule, true)
-        }
-        .task { await store.checkNotifications() }
+        .settingsPage("Connections")
         .sheet(item: $signIn) { SignInSheet(service: $0) }
-        // "Last received" should be current. Its own task, so closing Settings doesn't cut a sync short.
-        .onChange(of: store.connectionsVersion, initial: true) { Task { await store.refresh() } }
-        .onDisappear {
-            guard loaded else { return }
-            if profile != store.profile, profile.heightCm > 0, profile.kcalTarget > 0 { store.setProfile(profile) }
-            if schedule != store.schedule { store.setSchedule(schedule) }
-        }
-    }
-
-    private func share(_ name: String, _ v: Binding<Double>) -> some View {
-        Stepper("\(name) \(Int((v.wrappedValue * 100).rounded()))%", value: v, in: 0.05...0.7, step: 0.05)
-    }
-
-    private func open(_ result: Result<URL, Error>) {
-        guard case .success(let url) = result else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do { message = store.importPlan(try PlanFile.read(try Data(contentsOf: url))) } catch { message = "Lilac couldn't read that file." }
     }
 }
 
-struct SharedPlan: Transferable {
-    var data: Data
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .json) { $0.data }.suggestedFileName("Lilac plan.json")
+private struct UsualTimesPage: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Form {
+            Section("Meals") {
+                MinutePicker(title: "Breakfast", minute: store.scheduled(\.breakfast))
+                MinutePicker(title: "Lunch", minute: store.scheduled(\.lunch))
+                MinutePicker(title: "Snack", minute: store.scheduled(\.snack))
+                MinutePicker(title: "Dinner", minute: store.scheduled(\.dinner))
+            }
+            Section("Activities") {
+                MinutePicker(title: "Strength", minute: store.scheduled(\.strength))
+                MinutePicker(title: "Cardio", minute: store.scheduled(\.cardio))
+                MinutePicker(title: "Dog walk", minute: store.scheduled(\.walk))
+            }
+            Section { MinutePicker(title: "Log your day", minute: store.scheduled(\.closeOut)) } footer: {
+                Text("Today and your reminders follow these times. An activity can have its own time in Week.")
+            }
+        }
+        .settingsPage("Usual times")
+    }
+}
+
+private struct AIPage: View {
+    @Environment(AppStore.self) private var store
+    @AppStorage(DeepSeekService.offKey) private var off = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Use AI", isOn: Binding(get: { !off }, set: { off = !$0; store.connectionsChanged() }))
+                if !off, !DeepSeekService.shared.isConnected {
+                    Text("This copy of Lilac was built without its DeepSeek key, so AI doesn't work in it.").font(.footnote).foregroundStyle(Color.muted)
+                }
+            } footer: {
+                Text("With AI off, Lilac uses its own rules. It can't read photos of packs and labels or estimate foods from words, so you type those numbers yourself.")
+            }
+            Section("What DeepSeek receives") {
+                Text("When you use a feature that needs it, DeepSeek gets the foods you type, photos you take of packs and labels, ingredient lists, your daily calorie and macro targets, foods you avoid, what you ask for in a workout, its focus, length and movements, how ready your muscles are, and food and activity totals. Never your name, weight or measurements.")
+            }
+        }
+        .settingsPage("Food and AI")
+    }
+}
+
+private struct AboutPage: View {
+    private var version: String {
+        func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
+        return "\(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Version", value: version)
+                if let e = BuildInfo.expires { LabeledContent("This build works until", value: e.formatted(date: .abbreviated, time: .omitted)) }
+            } footer: { Text("Lilac has no server of its own. Your log is kept on this iPhone and in your encrypted backups.") }
+        }
+        .settingsPage("About")
     }
 }
