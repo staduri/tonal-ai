@@ -28,7 +28,6 @@ struct ProductPhotoPage: View {
     @State private var picked: PhotosPickerItem?
     @State private var camera = false
     @State private var noCamera = false
-    @State private var addKey = false
     @State private var work: Task<Void, Never>?
 
     private var canAdd: Bool { photos.count < AI.labelPhotoLimit && !busy }
@@ -70,9 +69,7 @@ struct ProductPhotoPage: View {
                     }
                 }
             } else {
-                Section {
-                    Button("Add a DeepSeek key") { addKey = true }
-                } footer: { Text("DeepSeek reads the product's name from your photo. Without a key you can search by name or type the numbers from the label.") }
+                Text("This copy of Lilac can't read photos. Search by name or type the numbers instead.")
             }
             Section {
                 Button("Search by name instead") { path.append(.matches(ProductSearch(barcode: code))) }
@@ -82,7 +79,6 @@ struct ProductPhotoPage: View {
         }
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle("Photograph the pack").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $addKey) { DeepSeekSheet() }
         .fullScreenCover(isPresented: $camera) { LabelCamera { add($0) }.ignoresSafeArea() }
         .onChange(of: picked) { _, item in
             guard let item else { return }

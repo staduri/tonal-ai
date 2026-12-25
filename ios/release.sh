@@ -4,13 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 now=$(date +%s) out=$(mktemp -d) dest=export
 [ "${1:-}" = upload ] && dest=upload
+key=$(sed -n 's/^DEEPSEEK_KEY *= *//p' Secrets.xcconfig 2>/dev/null | tr -d ' ')
+[ -n "$key" ] || { echo "Stopped: put the DeepSeek key in ios/Secrets.xcconfig first (see Secrets.example.xcconfig)."; exit 1; }
+[ -f private/home-foods.json ] || { echo "Stopped: ios/private/home-foods.json is missing."; exit 1; }
 xcodegen generate --quiet
 xcodebuild -quiet -project Lilac.xcodeproj -scheme Lilac -destination 'generic/platform=iOS' -archivePath "$out/Lilac.xcarchive" \
   -allowProvisioningUpdates LILAC_BUILD_TIME="$now" CURRENT_PROJECT_VERSION="$now" archive
-# Everyone who has the app can read what's inside it, so no key and no personal data may be in there.
+# Everyone who has the app can read what's inside it. The DeepSeek key is there on purpose, once, in Info.plist;
+# no other key and no measurements may be.
 app="$out/Lilac.xcarchive/Products/Applications/Lilac.app"
 [ -d "$app" ] || { echo "No app in the archive."; exit 1; }
-if LC_ALL=C grep -raqE '(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}' "$app"; then echo "Stopped: something that looks like an API key is inside the app."; exit 1; fi
+[ "$(/usr/libexec/PlistBuddy -c 'Print LilacDeepSeekKey' "$app/Info.plist")" = "$key" ] || { echo "Stopped: the DeepSeek key didn't reach the app."; exit 1; }
+if LC_ALL=C grep -raohE 'sk-[A-Za-z0-9_-]{20,}' "$app" | grep -vxF -- "$key" | grep -q .; then echo "Stopped: something that looks like another API key is inside the app."; exit 1; fi
 for f in import/*; do
   [ -e "$f" ] || continue
   if [ -n "$(find "$app" -name "$(basename "$f")")" ]; then echo "Stopped: $(basename "$f") is inside the app."; exit 1; fi

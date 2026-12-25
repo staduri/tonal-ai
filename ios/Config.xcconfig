@@ -1,0 +1,4 @@
+// Values that are not in git come from Secrets.xcconfig. Copy Secrets.example.xcconfig to make one.
+DEEPSEEK_KEY =
+NUVEN_GOOGLE_CLIENT_ID =
+#include? "Secrets.xcconfig"

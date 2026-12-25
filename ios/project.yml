@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.nuvenapp
   deploymentTarget: { iOS: "18.0" }
   createIntermediateGroups: true
+configFiles: { Debug: Config.xcconfig, Release: Config.xcconfig }
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -19,7 +20,11 @@ targets:
   Lilac:
     type: application
     platform: iOS
-    sources: [Lilac, Shared]
+    sources:
+      - Lilac
+      - Shared
+      # The foods kept at home. Not in git, so a fresh clone builds without it.
+      - { path: private/home-foods.json, optional: true, buildPhase: resources }
     dependencies:
       - package: LilacCore
       - target: LilacWidget
@@ -36,6 +41,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LilacBuildTime: $(LILAC_BUILD_TIME)
+        LilacDeepSeekKey: $(DEEPSEEK_KEY)
+        LilacNuvenGoogleClient: $(NUVEN_GOOGLE_CLIENT_ID)
         UILaunchScreen: { UIColorName: Canvas }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
@@ -50,6 +57,13 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.nuvenapp.lilac
             CFBundleURLSchemes: [lilac]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSUbiquitousContainers:
+          iCloud.com.nuvenapp.lilac:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Lilac
+            NSUbiquitousContainerSupportedFolderLevels: Any
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.nuvenapp.lilac.backup
             UTTypeDescription: Lilac Backup
@@ -62,6 +76,9 @@ targets:
         com.apple.developer.healthkit.background-delivery: true
         com.apple.developer.applesignin: [Default]
         com.apple.security.application-groups: [group.com.nuvenapp.lilac]
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.nuvenapp.lilac]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.nuvenapp.lilac]
   LilacWidget:
     type: app-extension
     platform: iOS

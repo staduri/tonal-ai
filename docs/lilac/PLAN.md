@@ -25,6 +25,17 @@ Added 2026-12-24 (each its own pull request):
 - "Have scheduled checks for trends and reward / warn weekly, have a weekly summary notification as well with a landing page"
 - "I should have a way to check history"
 
+Added after the first TestFlight build (each its own pull request):
+- "For nuven, I use google sign in."
+- "don't ask the user for api key, I will provide one you can ship with the package"
+- "connect apple health first and import info from it (like height weight, etc.). Collect activity levels etc. and suggest a calorie limit + split of protein/carb/fat, and then allow the user to change it"
+- "Make the UI more dynamic with animations and pop out"
+- "Don't make me select a backup folder, choose it yourself and setup a weekly cadence to start, with an option to change in settings"
+- "Categorize settings better -- like notifications can be it's own screen"
+- "auto create some plan for the week based on the selected activity level, recommended steps, and goals (weight, calories, etc.)"; for meals, a database of products used at home, "use deepseek live to look that up and match the text and suggest"
+- "pull suggested workouts from tonal, and give me some options to create these workouts ... describe in words what I want, and the outcome should be a tonal workout I can curate -- make this an onboarding style thing", and enroll in Tonal programs
+- App icon: the Nuven avocado in lilac, lifting a dumbbell, "intense like it's having a good workout"
+
 ## What the sheet did
 A repeated daily meal plan with an amount per ingredient, a weekly split of strength, cardio and dog walks, tape measurements with Navy body fat, and a food reference table with calorie and macro targets. The personal numbers stay out of this public repo.
 

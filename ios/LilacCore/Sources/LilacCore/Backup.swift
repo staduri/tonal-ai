@@ -14,10 +14,14 @@ public struct Archive: Codable, Hashable, Sendable {
     public var measurements: [BodyMeasurement]
     public var plannedWeeks: [DayKey]
     public var savedWorkouts: [SavedWorkout]?
+    public var followedProgram: FollowedProgram?
+    public var hiddenHomeFoods: [String]?
 
     public init(createdAt: Date, profile: Profile, schedule: Schedule, usualWeek: UsualWeek, foods: [Food],
                 days: [DayRecord], measurements: [BodyMeasurement], plannedWeeks: [DayKey],
-                savedWorkouts: [SavedWorkout]? = nil) {
+                savedWorkouts: [SavedWorkout]? = nil, followedProgram: FollowedProgram? = nil, hiddenHomeFoods: [String]? = nil) {
+        self.followedProgram = followedProgram
+        self.hiddenHomeFoods = hiddenHomeFoods
         self.savedWorkouts = savedWorkouts
         self.version = Self.currentVersion
         self.createdAt = createdAt
