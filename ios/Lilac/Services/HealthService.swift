@@ -5,7 +5,7 @@ import LilacCore
 /// Read-only. iOS never says whether the user allowed a read, only that nothing came back.
 final class HealthService: @unchecked Sendable {
     static let shared = HealthService()
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
     @MainActor private var observing: Set<String> = []
 
     struct Snapshot: Sendable {
@@ -20,10 +20,11 @@ final class HealthService: @unchecked Sendable {
         var answered = false
     }
 
-    private let types: Set<HKObjectType> = [
+    let types: Set<HKObjectType> = [
         HKQuantityType(.bodyMass), HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass), HKQuantityType(.stepCount),
         HKQuantityType(.restingHeartRate), HKCategoryType(.sleepAnalysis), HKWorkoutType.workoutType(),
         HKQuantityType(.activeEnergyBurned), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.distanceSwimming),
+        HKQuantityType(.heartRateVariabilitySDNN), HKQuantityType(.appleExerciseTime), HKQuantityType(.vo2Max),
     ]
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }

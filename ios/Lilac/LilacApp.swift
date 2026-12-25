@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 @MainActor @Observable
 final class Router {
     static let shared = Router()
-    enum Tab: Hashable { case today, week, meals, progress }
+    enum Tab: Hashable { case today, week, meals, progress, trends }
     var tab = Tab.today
     /// The week the Week tab should open on, set by the planning reminder.
     var planNextWeek = false
@@ -76,6 +76,7 @@ struct RootView: View {
                     Tab("Week", systemImage: "calendar", value: Router.Tab.week) { WeekView() }
                     Tab("Meals", systemImage: "fork.knife", value: Router.Tab.meals) { MealsView() }
                     Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: Router.Tab.progress) { ProgressTab() }
+                    Tab("Trends", systemImage: "chart.dots.scatter", value: Router.Tab.trends) { TrendsView() }
                 }
             } else {
                 OnboardingView()

@@ -40,7 +40,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Lilac scans barcodes and photographs nutrition labels to add foods. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lilac reads your weight, body composition, sleep, steps and workouts to tick off your plan and show your progress. They stay on this iPhone.</string>
+	<string>Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. They stay on this iPhone.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
