@@ -17,6 +17,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             UNNotificationCategory(identifier: Reminder.Kind.closeOut.rawValue, actions: [snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.measure.rawValue, actions: [snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.stale.rawValue, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.summary.rawValue, actions: [], intentIdentifiers: []),
         ])
     }
 

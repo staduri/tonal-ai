@@ -63,6 +63,7 @@ struct SettingsView: View {
                     Toggle("Plan the week on Sunday", isOn: $schedule.remindWeekly)
                     Toggle("Log your day, in the evening", isOn: $schedule.remindCloseOut)
                 } header: { Text("Reminders") }
+                SummaryReminderSection(options: $schedule.options)
                 MeasureReminderSection(options: $schedule.options)
                 SourceReminderSection(options: $schedule.options)
                 Section("Usual times") {

@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.nuvenapp.lilac.weekly</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -41,6 +45,10 @@
 	<string>Lilac scans barcodes and photographs nutrition labels to add foods. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. They stay on this iPhone.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

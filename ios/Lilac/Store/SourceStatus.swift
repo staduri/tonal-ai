@@ -46,11 +46,13 @@ extension AppStore {
             if facts.received[.watch] != .never { facts.received[.watch] = .on(woke) }
         }
         if Keychain.isMissing(.tonalRefresh) { facts.received[.tonal] = .never }
+        facts.summary = summaryNote
         return facts
     }
 
     func rebuildReminders() async {
         guard isOpen, onboarded else { return }
+        WeeklyRefresh.schedule(schedule.options, today: today, minute: minute)
         await Notifier.shared.rebuild(days: (0..<7).map { day(today.adding($0)) }, schedule: schedule, today: today, minute: minute,
                                       plannedWeeks: plannedWeeks, facts: reminderFacts)
     }
