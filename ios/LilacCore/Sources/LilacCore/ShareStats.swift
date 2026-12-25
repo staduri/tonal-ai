@@ -60,6 +60,11 @@ public struct ShareStats: Hashable, Sendable {
     /// The oldest day whose recordings can matter, for loading them from Apple Health.
     public static func firstDay(for day: DayKey) -> DayKey { day.weekStart.adding(-31) }
 
+    /// Something happened that week that a card could show.
+    public static func hasWeek(_ days: [DayRecord], today: DayKey) -> Bool {
+        days.contains { d in d.day <= today && d.activities.contains { $0.status == .done } } || WeekSummary(days: days, today: today).loggedDays > 0
+    }
+
     // MARK: Cards
 
     public static func activity(_ a: PlannedActivity, on day: DayKey, days: [DayRecord], recordings: [RecordedWorkout], today: DayKey) -> ShareStats {

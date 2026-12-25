@@ -352,7 +352,7 @@ public enum WeeklyCheck {
             let mine = all.filter { $0.kind == kind }, done = mine.filter { $0.status == .done }
             guard !mine.isEmpty else { return nil }
             // Synced times aren't kept on disk, so older weeks find them by their recording.
-            let minutes = done.compactMap { a in a.completion?.minutes ?? a.completion?.allIDs.compactMap { recorded[$0] }.max() }
+            let minutes = done.compactMap { a in a.completion?.minutes ?? a.completion?.externalID.flatMap { recorded[$0] } ?? a.completion?.allIDs.compactMap { recorded[$0] }.max() }
             return WeekActivity(kind: kind, done: done.count, planned: mine.count, minutes: minutes.isEmpty ? nil : Int(minutes.reduce(0, +).rounded()), untimed: done.count - minutes.count)
         }
     }

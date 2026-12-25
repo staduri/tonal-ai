@@ -113,8 +113,12 @@ struct ShareCardView: View {
         guard content == nil else { return }
         SharedFile.removeAll()
         // Older numbers are never stored, so they are read again here and kept only in memory.
+        let first = ShareStats.firstDay(for: subject.day)
         let recent = store.health.workouts, known = Set(recent.map(\.id))
-        let older = (try? await HealthService.shared.workouts(from: ShareStats.firstDay(for: subject.day).date())) ?? []
+        var older = (try? await HealthService.shared.workouts(from: first.date())) ?? []
+        if store.days.values.contains(where: { $0.day >= first && $0.activities.contains { DayHistory.lacksNumbers($0) && $0.completion?.source == .tonal } }) {
+            older += await TonalService.shared.recorded(from: first)
+        }
         let recordings = recent + older.filter { !known.contains($0.id) }
         let days = Array(store.days.values), today = store.today
         var card = switch subject {

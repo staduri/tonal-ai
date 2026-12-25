@@ -322,6 +322,16 @@ public extension PlannedActivity {
         return true
     }
 
+    /// The same, for a draft that was still only on screen. Everything else about the session, such as being done, stays.
+    @discardableResult
+    mutating func apply(_ edit: WorkoutEdit, drafted: TonalDraft?) -> Bool {
+        var copy = self
+        copy.workout = workout ?? drafted
+        guard copy.apply(edit) else { return false }
+        self = copy
+        return true
+    }
+
     /// Carries over a change made on the day's screen. An automatic workout no longer fits a new plan; a hand-made one stays.
     func changed(to new: PlannedActivity) -> PlannedActivity {
         var new = new
