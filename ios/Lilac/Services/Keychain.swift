@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum Keychain {
-    enum Item: String { case tonalRefresh, nuvenToken, deepSeekKey, appleUser, recoveryKey }
+    enum Item: String { case tonalRefresh, nuvenToken, deepSeekKey, appleUser, recoveryKey, photoKey }
 
     /// The recovery key follows the user to a new iPhone through iCloud Keychain. Sign-ins stay on this phone.
     private static func query(_ item: Item) -> [CFString: Any] {
@@ -15,7 +15,7 @@ enum Keychain {
     private static func access(_ item: Item) -> CFString {
         switch item {
         case .recoveryKey: kSecAttrAccessibleAfterFirstUnlock
-        case .deepSeekKey: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        case .deepSeekKey, .photoKey: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         case .tonalRefresh, .nuvenToken, .appleUser: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         }
     }

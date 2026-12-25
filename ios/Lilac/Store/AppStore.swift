@@ -49,6 +49,7 @@ final class AppStore {
             db = try Database(url: Database.defaultURL)
             try load()
             (isOpen, openProblem) = (true, nil)
+            PhotoStore.shared.settle(known: measurements)
         } catch {
             db = nil
             openProblem = error.localizedDescription
@@ -222,6 +223,9 @@ final class AppStore {
         })
     }
     func deleteMeasurement(_ m: BodyMeasurement) {
+        // Its photos go only if the measurement really does.
+        PhotoStore.shared.hold(m.id)
+        defer { PhotoStore.shared.settle(known: measurements) }
         save({ try $0.delete(.measurement, m.id.uuidString) }, then: { measurements.removeAll { $0.id == m.id } })
     }
 
@@ -275,6 +279,8 @@ final class AppStore {
 
     /// Replaces everything in one transaction. On failure the current data stays.
     func restore(_ a: Archive) throws {
+        // Finish any interrupted photo save against the old measurements. A restore itself never removes a photo.
+        PhotoStore.shared.settle(known: isOpen ? measurements : nil)
         if db == nil {
             try Database.setAside()
             db = try Database(url: Database.defaultURL)
