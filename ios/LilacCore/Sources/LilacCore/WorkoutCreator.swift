@@ -246,6 +246,11 @@ public enum CreatorRules {
         func spare(for muscles: [String]) -> TonalMovement? {
             pool.first { m in muscles.contains { m.leads($0) } && !read.avoid.contains { m.leads($0) } && !out.contains { $0.movementID == m.id } }
         }
+        /// Sets and reps like the rest of the workout.
+        func add(_ m: TonalMovement) {
+            out.add(m)
+            if let like = current.first(where: { $0.countReps == m.countReps }) { (out[out.count - 1].sets, out[out.count - 1].amount) = (like.sets, like.amount) }
+        }
         if !read.avoid.isEmpty {
             let others = current.compactMap(\.muscles.first).filter { !read.avoid.contains($0) }
             let hit = out.filter { leads($0, read.avoid) }
@@ -254,9 +259,9 @@ public enum CreatorRules {
                 if let m = spare(for: others) { out[i].become(m) } else if out.count > 1 { out.remove(at: i) }
             }
         }
-        if !read.muscles.isEmpty, has(["more", "add", "extra"]), out.count < 12, let m = spare(for: read.muscles) { out.add(m) }
+        if !read.muscles.isEmpty, has(["more", "add", "extra"]), out.count < 12, let m = spare(for: read.muscles) { add(m) }
         if has(["shorter", "quicker"]), out.count > 1 { out.removeLast() }
-        if has(["longer"]), out.count < 12, let m = spare(for: current.compactMap(\.muscles.first)) { out.add(m) }
+        if has(["longer"]), out.count < 12, let m = spare(for: current.compactMap(\.muscles.first)) { add(m) }
         if has(["easier", "lighter", "easy", "light"]) { for i in out.indices { out[i].sets = max(1, out[i].sets - 1) } }
         if has(["harder", "tougher"]) { for i in out.indices { out[i].sets = min(max(5, out[i].sets), out[i].sets + 1) } }
         out = out.regrouped()
