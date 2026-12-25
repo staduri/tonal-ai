@@ -31,6 +31,9 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 ## Building and testing
 - Run `xcodegen generate` in `ios/` after adding a file; the project file isn't in git.
 - `TARGETED_DEVICE_FAMILY` must be "1" on both targets, or the upload fails for a portrait-only app.
+- `NSHealthUpdateUsageDescription` is required because of the HealthKit entitlement, even though Lilac only reads. A valid signature and export do not catch this; only the upload does (error 90683).
+- The store name "Lilac" is taken, so the App Store Connect record is "Lilac: Week Planner". The phone still shows "Lilac".
+- From April 2027 uploads need Xcode 27 or later.
 - Attach the simulator first and pass its id on every call. Turn on the on-screen keyboard before judging a form.
 - Tapping right after switching the keyboard mode can miss; check which field has focus before typing.
 - For parallel work, one agent builds in its own derived data folder while the other tests the installed app. Split by file.
