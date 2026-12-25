@@ -290,15 +290,30 @@ final class BackupService {
         if Keychain.isMissing(.recoveryKey) { Keychain.set(.recoveryKey, opened.key.description) }
         if AppStore.shared.isOpen, AppStore.shared.onboarded {
             guard let current = savedKey else { throw ServiceError.rejected("Lilac couldn't keep a copy of what's here now, so nothing was replaced. Unlock your iPhone and try again.") }
-            try BackupFile.seal(AppStore.shared.archive(), key: current).write(to: Self.safetyCopy, options: .atomic)
+            try BackupFile.seal(AppStore.shared.archive(), key: current).write(to: Self.newSafetyCopy(), options: .atomic)
         }
         try AppStore.shared.restore(opened.archive)
+        for old in safetyCopies.dropFirst(10) { try? FileManager.default.removeItem(at: old.url) }
         if problem == .needsKey || problem == .waiting { set(nil) }
     }
 
-    private static let safetyCopy = URL.applicationSupportDirectory.appending(path: "Lilac/before-restore.lilacbackup")
-    var canUndoRestore: Bool { FileManager.default.fileExists(atPath: Self.safetyCopy.path) }
-    func undoRestore() async throws { try restore(try await open(Self.safetyCopy)) }
+    /// What was here before a restore.
+    struct SafetyCopy: Identifiable { var url: URL; var date: Date; var id: URL { url } }
+
+    /// One for each restore, so trying a second backup never replaces the copy of the real data.
+    private static let safetyFolder = URL.applicationSupportDirectory.appending(path: "Lilac")
+    private static func newSafetyCopy() -> URL {
+        safetyFolder.appending(path: "before-restore-\(Int(Date.now.timeIntervalSince1970 * 1000)).lilacbackup")
+    }
+
+    /// Newest first.
+    var safetyCopies: [SafetyCopy] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: Self.safetyFolder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return files.filter { $0.lastPathComponent.hasPrefix("before-restore") && $0.pathExtension == "lilacbackup" }
+            .map { SafetyCopy(url: $0, date: (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+            .sorted { $0.date > $1.date }
+    }
+    func undoRestore(_ copy: SafetyCopy) async throws { try restore(try await open(copy.url)) }
 
     /// Keeps a typed recovery key, once it has opened one of the backups found.
     func useKey(_ key: RecoveryKey) async throws {

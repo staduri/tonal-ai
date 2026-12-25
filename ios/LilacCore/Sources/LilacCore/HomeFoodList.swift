@@ -57,19 +57,39 @@ public enum FoodAvoidance {
         var seen = Set<String>()
         return text.replacingOccurrences(of: #"\s+(and|or)\s+|[,;&/\n]"#, with: ",", options: [.regularExpression, .caseInsensitive])
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: "."))) }
-            .filter { !words($0).isEmpty && seen.insert($0.lowercased()).inserted }.prefix(20).map { String($0.prefix(40)) }
+            .filter { !words($0).isEmpty && seen.insert($0.lowercased()).inserted }.prefix(20).map { String($0.prefix(100)) }
     }
 
     /// Goes by the words in the name only. It can't know what is inside a product.
     public static func avoids(_ name: String, _ avoided: [String]) -> Bool {
         let has = Set(words(name))
         return avoided.contains { a in
-            let w = words(a)
+            let all = words(a), w = all.filter { !asking.contains($0) && !allergy.contains($0) }
             guard !w.isEmpty else { return false }
-            // Only a word on its own is a group: avoiding almond milk says nothing about dairy.
-            return w.allSatisfy(has.contains) || groups[w.joined(separator: " ")].map { !$0.isDisjoint(with: has) } ?? false
+            if w.allSatisfy(has.contains) { return true }
+            // With an allergy, any food named counts. Leaving out too much is the safe mistake.
+            if !allergy.isDisjoint(with: all), !has.isDisjoint(with: w) { return true }
+            return !groupsNamed(in: w).isDisjoint(with: has)
         }
     }
+
+    /// Every food in the groups a phrase names, whatever other words are around them. A kind of a group is only itself:
+    /// avoiding almond milk says nothing about dairy, or goat meat about chicken.
+    private static func groupsNamed(in w: [String]) -> Set<String> {
+        var found = Set<String>()
+        for (i, word) in w.enumerated() {
+            let before = i > 0 ? w[i - 1] : ""
+            if let pair = groups["\(before) \(word)"] { found.formUnion(pair); continue }
+            if word == "milk" && plantMilks.contains(before) || word == "meat" && meat.contains(before) { continue }
+            found.formUnion(groups[word] ?? [])
+        }
+        return found
+    }
+
+    private static let plantMilks: Set<String> = ["almond", "oat", "soy", "soya", "coconut", "rice", "cashew", "hazelnut", "hemp", "pea"]
+    /// Words around the food in what someone types. They stay in food names, where "tree" or "free" may matter.
+    private static let asking = set("a an the my our your his her their he she we they it is am are be has have had having get got of to in on from for with without free tree please really very severe severely mild strict strictly bad badly reaction sensitive sensitivity can't cant cannot can won't wont avoid avoiding hate like dislike love contain containing anything made like also never so too diet based kind type every wife husband kid son daughter partner")
+    private static let allergy = set("allergy allergic allergen intolerant intolerance anaphylaxis anaphylactic")
 
     private static let filler: Set<String> = ["no", "not", "any", "i", "don't", "dont", "do", "eat", "all", "food", "product", "stuff", "none", "nothing", "anything"]
 
@@ -96,7 +116,7 @@ public enum FoodAvoidance {
     private static let gluten = set("gluten wheat bread pasta noodle spaghetti penne macaroni flour roti chapati naan paratha toast bagel cracker couscous barley rye seitan semolina croissant tortilla wrap")
     private static let groups: [String: Set<String>] = [
         "dairy": dairy, "lactose": dairy, "milk": dairy, "fish": fish, "seafood": fish.union(shellfish), "shellfish": shellfish, "pork": pork, "red meat": redMeat,
-        "meat": meat, "egg": egg, "nut": nuts, "gluten": gluten, "wheat": gluten.subtracting(["barley", "rye"]), "soy": set("soy soya tofu tempeh edamame"),
+        "meat": meat, "egg": egg, "nut": nuts, "gluten": gluten, "coeliac": gluten, "celiac": gluten, "pescatarian": meat, "wheat": gluten.subtracting(["barley", "rye"]), "soy": set("soy soya tofu tempeh edamame"),
         "vegetarian": meat.union(fish).union(shellfish), "veggie": meat.union(fish).union(shellfish),
         "vegan": meat.union(fish).union(shellfish).union(dairy).union(egg).union(["honey"]),
     ]

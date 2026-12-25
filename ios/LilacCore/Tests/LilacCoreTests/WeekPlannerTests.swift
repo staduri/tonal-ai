@@ -114,6 +114,64 @@ private func done(_ ago: Int, _ kinds: ActivityKind...) -> DayRecord {
         #expect(d.days[0].now.activities.isEmpty)
         #expect(d.days[1].now.activities.first?.startMinute == nil)
     }
+
+    // MARK: Swapping the person's own sessions
+
+    private static let split = UsualWeek(meals: [], days: [
+        ActivityTemplate(weekday: .monday, activities: [PlannedActivity(kind: .strength, focus: .chestTriceps, minutes: 40)]),
+        ActivityTemplate(weekday: .wednesday, activities: [PlannedActivity(kind: .strength, focus: .lowerCore, minutes: 40)]),
+    ])
+    private func swapped() -> (WeekPlanner, WeekDraft) {
+        let p = planner(usual: Self.split)
+        var d = p.draft(monday.week, mode: .fill, record: Self.split.makeDay)
+        for (day, focus) in [(monday, Focus.chestTriceps), (monday.adding(2), .lowerCore)] {
+            let i = d.days.firstIndex { $0.id == day }!
+            #expect(d.days[i].now.activities.first?.focus == focus)
+        }
+        p.swap(monday, monday.adding(2), in: &d)
+        return (p, d)
+    }
+    private func ids(_ d: WeekDraft) -> [UUID] { d.days.flatMap(\.now.activities).map(\.id) }
+
+    @Test func aSwapIsSavedWhole() {
+        let (_, d) = swapped()
+        #expect(d.days[0].now.activities.first?.focus == .lowerCore && d.days[2].now.activities.first?.focus == .chestTriceps)
+        #expect(d.links.allSatisfy { $0 == [monday, monday.adding(2)] } && d.links.count == 2)
+    }
+
+    @Test func aDayThatChangedUndoesItsSwap() {
+        var (_, d) = swapped()
+        let strength = training(d).count { $0.kind == .strength }
+        var real = Self.split.makeDay(monday)
+        real.activities[0].workout = workout(custom: true)
+        d.catchUp(on: real, usual: Self.split)
+        #expect(d.days[0].now.activities.starts(with: real.activities) && d.days[2].now.activities.first?.focus == .lowerCore)
+        #expect(d.days[2].now.activities.contains { $0.kind == .walk } && training(d).count { $0.kind == .strength } == strength)
+        #expect(d.links.isEmpty && Set(ids(d)).count == ids(d).count)
+    }
+
+    @Test func leavingOutADayUndoesItsSwap() {
+        var (_, d) = swapped()
+        d.keep { $0 > monday }
+        #expect(d.days.first { $0.id == monday.adding(2) }?.now.activities.first?.focus == .lowerCore && d.links.isEmpty)
+    }
+
+    @Test func aMealChangeKeepsTheSwap() {
+        var (_, d) = swapped()
+        var real = Self.split.makeDay(monday)
+        real.extras = [ExtraFood(name: "Samosa", amount: "1", macros: Macros(kcal: 260))]
+        d.catchUp(on: real, usual: Self.split)
+        #expect(d.days[0].now.activities.first?.focus == .lowerCore && d.links.count == 2)
+    }
+
+    @Test func aProgramDoesNotBecomeTheUsual() {
+        let (p, _) = swapped()
+        var following = Self.split.makeDay(monday)
+        following.activities[0] = .tonals(id: "w", title: "Week 1", minutes: 30, exercises: [], programID: "p")
+        let d = p.draft(monday.week, mode: .fill) { $0 == monday ? following : Self.split.makeDay($0) }
+        let usual = d.usual(Self.split).activities(on: .monday).filter { $0.kind == .strength }
+        #expect(usual.map(\.focus) == [.chestTriceps] && usual.allSatisfy { $0.workout == nil })
+    }
 }
 
 @Suite struct WeekDraftSafetyTests {
@@ -328,6 +386,20 @@ private func done(_ ago: Int, _ kinds: ActivityKind...) -> DayRecord {
         #expect(FoodAvoidance.avoids("Crunchy Peanut Butter", ["No peanuts"]) && FoodAvoidance.avoids("Tomato soup", ["tomatoes"]))
         #expect(FoodAvoidance.avoids("Chicken breast", ["vegetarian"]) && !FoodAvoidance.avoids("Chicken breast", ["red meat"]))
         #expect(!FoodAvoidance.avoids("Eggplant", ["eggs"]) && !FoodAvoidance.avoids("Coconut", ["nuts"]) && !FoodAvoidance.avoids("Cheddar", ["almond milk"]))
+    }
+
+    @Test(arguments: ["Tree nuts", "Nut allergy", "allergic to nuts", "no nuts please", "nut-free", "severely allergic to tree nuts", "My wife is allergic to nuts", "Can't have nuts", "nuts (allergy)"])
+    func aNutAllergyInAnyWords(_ typed: String) {
+        for food in ["Walnuts", "Peanut Butter", "Cashews"] { #expect(FoodAvoidance.avoids(food, FoodAvoidance.list(typed)), "\(typed): \(food)") }
+        #expect(!FoodAvoidance.avoids("Rice", FoodAvoidance.list(typed)) && !FoodAvoidance.avoids("Coconut", FoodAvoidance.list(typed)))
+    }
+
+    @Test func otherWaysToSayIt() {
+        func avoids(_ food: String, _ typed: String) -> Bool { FoodAvoidance.avoids(food, FoodAvoidance.list(typed)) }
+        #expect(avoids("Peanut Butter", "Peanut allergy") && avoids("Peanuts", "allergic to peanuts") && avoids("Kiwi", "she has a kiwi allergy"))
+        #expect(avoids("Cheddar", "lactose intolerant") && avoids("Paneer", "dairy-free") && avoids("Pasta", "coeliac") && avoids("Bread", "gluten free please"))
+        #expect(avoids("Lamb curry", "any red meat") && !avoids("Chicken breast", "any red meat") && !avoids("Chicken breast", "goat meat"))
+        #expect(avoids("Almond milk", "almond milk") && !avoids("Cheddar", "oat milk") && avoids("Peanut Butter", "peanut butter") && !avoids("Butter", "peanut butter"))
     }
 }
 

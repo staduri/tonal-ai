@@ -355,7 +355,16 @@ public struct TonalProgram: Decodable, Hashable, Sendable, Identifiable {
             d.activities.removeAll { $0.programID == id && $0.status == .planned && $0.workout?.isTonals == true }
             guard d != old else { return nil }
             let mine = usual.activities(on: d.day.weekday)
-            if d.activities.map(\.plan) == mine.filter({ $0.kind != .strength }).map(\.plan) { d.activities = usual.makeDay(d.day).activities }
+            if d.activities.map(\.plan) == mine.filter({ $0.kind != .strength }).map(\.plan) {
+                // Only the strength sessions come back. The rest stays as it is, with what was ticked off.
+                var left = d.activities
+                d.activities = usual.makeDay(d.day).activities.compactMap { a in
+                    guard a.kind == .strength else { return left.removeFirst() }
+                    var a = a
+                    if old.activities.contains(where: { $0.id == a.id && $0.programID != id }) { a.id = UUID() }
+                    return a
+                }
+            }
             return d
         }
         .sorted { $0.day < $1.day }

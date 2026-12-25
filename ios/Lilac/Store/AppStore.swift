@@ -157,8 +157,11 @@ final class AppStore {
 
     /// Saves an accepted plan in one go. A day that changed since the draft was made, or has passed, is left alone and returned.
     @discardableResult
-    func applyPlan(_ changes: [(was: DayRecord, now: DayRecord)], week: DayKey) -> Set<DayKey> {
-        let good = changes.filter { $0.now.day == $0.was.day && $0.now.day >= today && day($0.was.day) == $0.was }.map(\.now)
+    func applyPlan(_ changes: [(was: DayRecord, now: DayRecord)], together: [Set<DayKey>] = [], week: DayKey) -> Set<DayKey> {
+        let stale = Set(changes.filter { $0.now.day != $0.was.day || $0.now.day < today || day($0.was.day) != $0.was }.map(\.was.day))
+        // Half a trade would lose one session and keep the other twice.
+        let held = together.filter { !$0.isDisjoint(with: stale) }.reduce(stale) { $0.union($1) }
+        let good = changes.map(\.now).filter { !held.contains($0.day) }
         let weeks = plannedWeeks.union([week])
         var saved = false
         save({ db in

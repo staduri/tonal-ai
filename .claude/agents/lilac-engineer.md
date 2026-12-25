@@ -38,6 +38,7 @@ Add a line whenever a review misses something that then breaks.
 - `Int(x)` on a typed or decoded number crashes when it is huge or not finite.
 - Builders test the parts, so review the joins: setup into planner, planner into creator, creator into the send queue.
 - For anything parsed from plain words, try the sentence that means the opposite ("my shoulder is sore").
+- Follow a draft that touches two saved records when only one of them changes, is skipped, or goes past midnight.
 
 ## What you can't approve
 You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER` for: uploading to TestFlight or the App Store, pushing to or merging into the public repo without their word, entering or creating accounts or credentials, spending money, deleting real data, changing the Nuven server, or weakening how keys are protected. Then name what can continue without it.
