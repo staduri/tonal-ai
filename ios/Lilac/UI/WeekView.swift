@@ -90,11 +90,14 @@ struct WeekView: View {
 
     /// Meals that differ from the usual week, so a changed day stands out.
     private func changedMeals(_ d: DayRecord) -> [String] {
-        d.meals.compactMap { m in
-            let usual = store.usualWeek.meals.first { $0.slot == m.slot } ?? Meal(slot: m.slot, items: [])
-            guard !m.samePlan(as: usual) else { return nil }
-            return m.title ?? (m.items.isEmpty ? "No \(m.slot.name.lowercased())" : "Own \(m.slot.name.lowercased())")
+        let changed = d.meals.filter { m in
+            !m.samePlan(as: store.usualWeek.meals.first { $0.slot == m.slot } ?? Meal(slot: m.slot, items: []))
         }
+        let unnamed = changed.filter { $0.title == nil && !$0.items.isEmpty }
+        let named = changed.compactMap { m in m.title ?? (m.items.isEmpty ? "No \(m.slot.name.lowercased())" : nil) }
+        // Listing three or four slots says nothing more than this does.
+        if unnamed.count > 2 { return named + ["Different meals"] }
+        return named + unnamed.map { "Different \($0.slot.name.lowercased())" }
     }
 
     private func row(_ d: DayRecord) -> some View {

@@ -11,12 +11,20 @@ struct ExerciseLine: View {
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(pick.name).fixedSize(horizontal: false, vertical: true)
+            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.muted) }
+        }
+        .frame(minWidth: 130, idealWidth: 160, alignment: .leading)
+    }
+    private var amount: some View { Text(pick.prescription).monospacedDigit().foregroundStyle(Color.muted).fixedSize() }
+
     var body: some View {
-        LabeledContent {
-            Text(pick.prescription).monospacedDigit()
-        } label: {
-            Text(pick.name)
-            Text(detail)
+        // LabeledContent drops the value to its own line as soon as the muscles run long, so rows stop lining up.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { words; Spacer(minLength: 0); amount }
+            VStack(alignment: .leading, spacing: 2) { words; amount }
         }
     }
 }
