@@ -50,6 +50,7 @@ struct WeekView: View {
             }
             .background(Color.canvas)
             .navigationTitle(start == store.today.weekStart ? "This week" : start == store.today.weekStart.adding(7) ? "Next week" : "Week")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink { UsualsView() } label: { Label("Your usuals", systemImage: "repeat") } } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Shopping list", systemImage: "cart") { shopping = true }.disabled(isPast) } }
             .sheet(isPresented: $shopping) { ShoppingListView(days: records.filter { $0.day >= store.today }) }
             .sheet(item: $editing) { EditDayView(day: $0) }
