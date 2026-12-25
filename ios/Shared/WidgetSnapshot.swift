@@ -35,7 +35,7 @@ struct NextUpText {
         }
         switch next {
         case .weighIn:
-            (title, detail, symbol) = ("Step on the scale", "It's been a week since your last weigh-in.", "scalemass.fill")
+            (title, detail, symbol) = ("Step on the scale", "One reading a week keeps your trend going.", "scalemass.fill")
         case .activity(let a, let late):
             title = a.isOnTonal ? "\(a.title) on Tonal" : a.title
             detail = late ? "Still open from \(ReminderPlanner.clock(schedule.start(of: a)))" : "\(a.minutes) min, planned for \(ReminderPlanner.clock(schedule.start(of: a)))"
@@ -43,9 +43,9 @@ struct NextUpText {
         case .meal(let slot):
             (title, detail, symbol) = (day.meal(slot)?.title ?? slot.name, foods(slot), slot.symbol)
         case .planNextWeek:
-            (title, detail, symbol) = ("Plan next week", "Your usual week is filled in. Check it and go.", "calendar")
+            (title, detail, symbol) = ("Plan next week", "Check next week's workouts and meals.", "calendar")
         case .measure:
-            (title, detail, symbol) = ("Take your measurements", "Two weeks since the last ones.", "ruler.fill")
+            (title, detail, symbol) = ("Take your measurements", "Every two weeks is enough.", "ruler.fill")
         case .closeDay:
             (title, detail, symbol) = ("Close out today", "A few things aren't logged yet.", "moon.stars.fill")
         case .upcomingMeal(let slot, let minute):
@@ -54,6 +54,10 @@ struct NextUpText {
             (title, detail, symbol) = ("\(a.title) at \(ReminderPlanner.clock(minute))", "\(a.minutes) min\(a.isOnTonal ? " on Tonal" : "")", a.kind.symbol)
         case .emptyPlan:
             (title, detail, symbol) = ("Set up your day", "Add your first meal or workout.", "plus.circle.fill")
+        case .allDone where NextUpEngine.isEmpty(day):
+            (title, detail, symbol) = ("Nothing planned today", "Enjoy the day off.", "leaf.fill")
+        case .allDone where NextUpEngine.hasOpenEnds(day):
+            (title, detail, symbol) = ("Today is closed", "You can still log things below.", "moon.stars.fill")
         case .allDone:
             (title, detail, symbol) = ("Done for today", "Everything on today's plan is logged.", "checkmark.seal.fill")
         }

@@ -16,6 +16,8 @@ final class HealthService: @unchecked Sendable {
         var sleepHours: Double?
         var restingHeartRate: Int?
         var workouts: [RecordedWorkout] = []
+        /// Apple Health answered at least once. It refuses while the phone is locked.
+        var answered = false
     }
 
     private let types: Set<HKObjectType> = [
@@ -37,8 +39,9 @@ final class HealthService: @unchecked Sendable {
         async let sleep = sleep(before: today)
         async let resting = try? daily(.restingHeartRate, .count().unitDivided(by: .minute()), days: 14)
         async let workouts = try? workouts(from: firstDay.date())
-        return await Snapshot(weight: weight ?? old.weight, bodyFat: fat ?? old.bodyFat, leanMass: lean ?? old.leanMass, steps: steps, sleepHours: sleep,
-                              restingHeartRate: resting?.last.map { Int($0.value.rounded()) }, workouts: workouts ?? old.workouts)
+        let weighed = await weight
+        return await Snapshot(weight: weighed ?? old.weight, bodyFat: fat ?? old.bodyFat, leanMass: lean ?? old.leanMass, steps: steps, sleepHours: sleep,
+                              restingHeartRate: resting?.last.map { Int($0.value.rounded()) }, workouts: workouts ?? old.workouts, answered: old.answered || weighed != nil)
     }
 
     /// The last reading of each day, oldest first.

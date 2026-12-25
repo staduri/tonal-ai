@@ -1,5 +1,6 @@
 import Foundation
 import LilacCore
+import UIKit
 
 /// Tonal has no public API. This speaks the same calls as the Tonal phone app and
 /// `src/tonal` in this repo, so any of them can stop working when Tonal changes something.
@@ -57,7 +58,18 @@ actor TonalService {
     private func bearer(force: Bool = false) async throws -> String {
         if let refreshing { return try await refreshing.value }
         if !force, let idToken, expires > .now { return idToken }
-        let task = Task { try await self.refresh() }
+        // iOS must not suspend Lilac between Auth0 retiring the old token and the new one being saved.
+        let task = Task {
+            let hold = await BackgroundHold.begin("Tonal sign-in")
+            do {
+                let token = try await self.refresh()
+                await hold.end()
+                return token
+            } catch {
+                await hold.end()
+                throw error
+            }
+        }
         refreshing = task
         defer { refreshing = nil }
         return try await task.value
@@ -154,7 +166,11 @@ actor TonalService {
             var timeUnderTension: Double?
         }
         let id = try await user()
-        return try decode([Summary].self, try await call("GET", "/users/\(id)/activity-summaries")).compactMap { s in
+        // One odd row must not hide the whole history.
+        struct Row: Decodable { var summary: Summary?; init(from d: Decoder) throws { summary = try? Summary(from: d) } }
+        let rows = try decode([Row].self, try await call("GET", "/users/\(id)/activity-summaries"))
+        guard rows.isEmpty || rows.contains(where: { $0.summary != nil }) else { throw ServiceError.unreadable("Tonal") }
+        return rows.compactMap(\.summary).compactMap { s in
             guard s.deletedAt == nil, (s.totalReps ?? 0) > 0 || (s.timeUnderTension ?? 0) > 0,
                   let start = Self.date(s.UTCTimestamp) ?? Self.date(s.timestamp), let duration = s.duration, duration > 0 else { return nil }
             return RecordedWorkout(id: "tonal-\(s.id)", kind: .strength, start: start, end: start.addingTimeInterval(duration), fromTonal: true)
@@ -184,5 +200,21 @@ actor TonalService {
         struct Body: Encodable { var title: String; var sets: [TonalSet]; var createdSource = "WorkoutBuilder"; var shortDescription = "Made with Lilac"; var description = "" }
         let body = try JSONEncoder().encode(Body(title: title, sets: TonalWorkoutBuilder.sets(for: exercises)))
         return try decode(Workout.self, try await call("POST", "/user-workouts", json: body)).id
+    }
+}
+
+/// Asks iOS for a little more time when the app leaves the screen.
+@MainActor
+final class BackgroundHold {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    static func begin(_ name: String) -> BackgroundHold {
+        let hold = BackgroundHold()
+        hold.id = UIApplication.shared.beginBackgroundTask(withName: name) { hold.end() }
+        return hold
+    }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

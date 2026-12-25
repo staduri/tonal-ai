@@ -19,7 +19,7 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    NextUpCard(next: store.nextUp, day: today) { show($0) }
+                    NextUpCard(next: store.nextUp, day: today, open: { (sheetDay, opened) = (store.today, $0) }) { show($0) }
                     notices
                     if !today.meals.allSatisfy(\.items.isEmpty) || !today.activities.isEmpty { timeline }
                     food
@@ -217,6 +217,7 @@ struct NextUpCard: View {
     @Environment(AppStore.self) private var store
     var next: NextUp
     var day: DayRecord
+    var open: (MealSlot) -> Void
     var present: (TodayView.Sheet) -> Void
 
     private var text: NextUpText { NextUpText(next, day: day, schedule: store.schedule) }
@@ -281,7 +282,7 @@ struct NextUpCard: View {
         case .planNextWeek: buttons("Plan next week") { Router.shared.open(kind: Reminder.Kind.planWeek.rawValue) }
         case .closeDay: buttons("Close out today") { present(.closeOut) }
         case .upcomingMeal(let slot, _):
-            Button("Eat early") { store.edit(day.day) { $0.eatAll(slot) } }.buttonStyle(CardButton())
+            Button("Already ate it") { open(slot) }.buttonStyle(CardButton())
         case .upcomingActivity(let a, _):
             HStack(spacing: 10) {
                 Button("Done early") { store.edit(day.day) { $0.setStatus(.done, activity: a.id) } }.buttonStyle(CardButton())
@@ -320,6 +321,8 @@ struct CloseOutSheet: View {
     @State private var water: Double?
     @State private var stress: String?
     @State private var feeling: String?
+    @State private var slots: Set<MealSlot> = []
+    @State private var activities: Set<UUID> = []
 
     private var record: DayRecord { store.day(day) }
 
@@ -327,8 +330,9 @@ struct CloseOutSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    let open = record.meals.filter { !$0.isSettled }
-                    let undone = record.activities.filter { $0.status == .planned }
+                    // Rows stay after they're ticked, so a slip can be put right here.
+                    let open = record.meals.filter { slots.contains($0.slot) }
+                    let undone = record.activities.filter { activities.contains($0.id) }
                     if open.isEmpty, undone.isEmpty {
                         Text("Everything is logged.").foregroundStyle(Color.muted)
                     }
@@ -337,10 +341,10 @@ struct CloseOutSheet: View {
                             HStack {
                                 SectionTitle(meal.title ?? meal.slot.name)
                                 Spacer()
-                                Button("Skipped") { store.edit(day) { $0.update(meal.slot) { $0.skipped = true } } }
-                                Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.fontWeight(.semibold)
+                                Button(meal.skipped ? "Not skipped" : "Skipped") { store.edit(day) { $0.update(meal.slot) { $0.skipped.toggle() } } }
+                                if !meal.isSettled { Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.fontWeight(.semibold) }
                             }
-                            Card { IngredientList(day: day, meal: meal) }
+                            Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
                         }
                     }
                     if !undone.isEmpty {
@@ -380,7 +384,11 @@ struct CloseOutSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
-        .onAppear { (water, stress, feeling) = (record.checkIn?.waterLiters, record.checkIn?.stress, record.checkIn?.feeling) }
+        .onAppear {
+            (water, stress, feeling) = (record.checkIn?.waterLiters, record.checkIn?.stress, record.checkIn?.feeling)
+            slots.formUnion(record.meals.filter { !$0.isSettled }.map(\.slot))
+            activities.formUnion(record.activities.filter { $0.status == .planned }.map(\.id))
+        }
     }
 
     private func picks(_ title: String, _ options: [String], _ value: Binding<String?>) -> some View {

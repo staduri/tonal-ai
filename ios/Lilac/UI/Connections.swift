@@ -176,7 +176,7 @@ struct BackupRows: View {
         Button(backup.isOn ? "Change folder" : "Choose a backup folder") { picking = true }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 if case .success(let url) = result {
-                    if backup.turnOn(folder: url) { revealKey() } else { existing = url }
+                    if backup.turnOn(folder: url) { revealKey() } else { Task { try? await Task.sleep(for: .milliseconds(700)); existing = url } }
                 }
             }
             .sheet(isPresented: $showKey) { RecoveryKeySheet() }
@@ -233,7 +233,11 @@ struct RestoreButton: View {
             .fileImporter(isPresented: $picking, allowedContentTypes: [UTType("com.nuvenapp.lilac.backup") ?? .data, .data]) { r in
                 if case .success(let url) = r {
                     file = url
-                    if AppStore.shared.onboarded { Task { try? await Task.sleep(for: .milliseconds(700)); confirm = true } } else { restore(nil) }
+                    // An alert asked for while the picker is still closing never appears.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(700))
+                        if AppStore.shared.onboarded { confirm = true } else { restore(nil) }
+                    }
                 }
             }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
@@ -248,7 +252,7 @@ struct RestoreButton: View {
             } message: { Text("This backup was made with a key that isn't on this iPhone.") }
         if offersUndo, BackupService.shared.canUndoRestore {
             Button("Undo the last restore") {
-                do { try BackupService.shared.undoRestore(); done() } catch { message = error.localizedDescription }
+                do { try BackupService.shared.undoRestore(); done(); message = "Your earlier data is back. Undo again to return to the backup." } catch { message = error.localizedDescription }
             }
         }
     }

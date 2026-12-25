@@ -287,7 +287,8 @@ struct DecimalField: View {
         guard let v, v.isFinite else { return "" }
         return v.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
     }
-    static func read(_ t: String) -> Double? { Double(t.replacingOccurrences(of: ",", with: ".")) }
+    /// Nothing here is ever this large, and a runaway number would crash wherever it is shown as a whole number.
+    static func read(_ t: String) -> Double? { Double(t.replacingOccurrences(of: ",", with: ".")).flatMap { abs($0) <= 100_000 ? $0 : nil } }
 }
 
 /// A number field that treats empty as "not set".
@@ -300,7 +301,7 @@ struct OptionalNumber: View {
             HStack(spacing: 4) {
                 DecimalField(title: title, value: $value)
                     .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(Color.muted).frame(minWidth: 24, alignment: .leading)
+                Text(unit).foregroundStyle(Color.muted)
             }
         }
     }

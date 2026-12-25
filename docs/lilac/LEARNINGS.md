@@ -40,3 +40,6 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - `log show` inside the simulator may not show an app's `NSLog`. Write to the app's tmp folder and read that instead.
 - Retest from an empty install after every change to defaults. Sample data hid an empty week that claimed seven rest days and offered "Looks good".
 - A widget needs `widgetURL`, or a tap reopens whatever tab was last used.
+- Trace the app as a person who uses half of it (meals only, or workouts only). "Looks good" was unreachable for a meals-only week because emptiness checked activities alone.
+- A `role: .destructive` swipe button takes the app's tint, so Delete looked like Edit. Add `.tint(.red)`.
+- After changing stored data from inside a form (restore, undo), refresh the form's own copy or it saves the old values back.

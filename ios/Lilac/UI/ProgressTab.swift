@@ -152,10 +152,11 @@ struct ProgressTab: View {
             SectionTitle("This week")
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    line("Days on plan, rest included", "\(s.daysOnPlan) of \(s.elapsedDays)")
-                    line("Strength", "\(s.sessionsDone) of \(s.sessionsPlanned)")
-                    line("Cardio", "\(s.cardioDone) of \(s.cardioPlanned)")
-                    line("Dog walks", "\(s.walksDone) of \(s.walksPlanned)")
+                    // Only what was planned: "0 of 0" reads like a failure.
+                    if s.sessionsPlanned + s.cardioPlanned + s.walksPlanned > 0 { line("Days on plan, rest included", "\(s.daysOnPlan) of \(s.elapsedDays)") }
+                    if s.sessionsPlanned > 0 { line("Strength", "\(s.sessionsDone) of \(s.sessionsPlanned)") }
+                    if s.cardioPlanned > 0 { line("Cardio", "\(s.cardioDone) of \(s.cardioPlanned)") }
+                    if s.walksPlanned > 0 { line("Dog walks", "\(s.walksDone) of \(s.walksPlanned)") }
                     line("Days logged", "\(s.loggedDays) of \(s.elapsedDays)")
                     if let k = s.averageKcal, let p = s.averageProtein { line("Average on logged days", "\(kcal(k)), \(Int(p)) g protein") }
                     if s.extrasKcal > 0 { line("Extras", kcal(s.extrasKcal)) }
