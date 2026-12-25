@@ -215,16 +215,20 @@ public enum WeeklyCheck {
             case .run: "run"
             case .bike: "bike ride"
             case .swim: "swim"
-            case nil: "cardio session"
+            case .hike: "hike"
+            case nil, .row, .elliptical, .stairs, .hiit, .dance, .yoga, .pilates, .stretch, .other:
+                id == "other" ? "other activity" : "cardio session"
             }
-            return n == 1 ? one : one + "s"
+            return n == 1 ? one : one.hasSuffix("y") ? one.dropLast() + "ies" : one + "s"
         }
     }
 
     private static func groups(_ week: [DayRecord]) -> [Group] {
         let all = week.flatMap { d in d.activities.map { (day: d, activity: $0) } }
         return [Group(id: "strength", items: all.filter { $0.activity.kind == .strength }), Group(id: "cardio", items: all.filter { $0.activity.kind.isCardio }),
-                Group(id: "walk", items: all.filter { $0.activity.kind == .walk })].filter { $0.planned > 0 }
+                Group(id: "walk", items: all.filter { $0.activity.kind == .walk }),
+                // Without this, "You did everything on your plan" could be said over a missed yoga session.
+                Group(id: "other", items: all.filter { ![.strength, .walk].contains($0.activity.kind) && !$0.activity.kind.isCardio })].filter { $0.planned > 0 }
     }
 
     private static func addSessions(_ out: inout Findings, _ start: DayKey, _ week: [DayRecord], asOf: DayKey, canWarn: Bool, _ input: TrendInput) {
