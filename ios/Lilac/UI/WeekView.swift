@@ -195,6 +195,7 @@ private struct ActivityEditor: View {
     var change: (PlannedActivity) -> Void
     var setStatus: (ActivityStatus) -> Void
     var remove: () -> Void
+    @State private var sharing: ShareSubject?
 
     /// Waiting to hear whether Tonal made it: changing the plan now could leave two workouts there.
     private var isUnsettled: Bool { activity.workout?.sending == true }
@@ -213,6 +214,9 @@ private struct ActivityEditor: View {
                     Text("Done").tag(ActivityStatus.done)
                     Text("Skipped").tag(ActivityStatus.skipped)
                 }
+            }
+            if activity.status == .done {
+                Button("Share", systemImage: "square.and.arrow.up") { sharing = .activity(activity, day) }.sheet(item: $sharing) { ShareCardView(subject: $0) }
             }
             Stepper("\(activity.minutes) minutes", value: bind(\.minutes), in: 10...180, step: 5).disabled(isUnsettled)
             MinutePicker(title: "Starts", minute: Binding(get: { usual }, set: { var a = activity; a.startMinute = $0; change(a) }))
