@@ -7,10 +7,24 @@ import VisionKit
 /// Every way to add a food is a page in one stack, so no sheet has to open while a camera or picker is closing.
 enum FoodStep: Hashable {
     case scan
-    case label(FoodDraft, note: String?)
+    /// `photo` is one that already shows the label, so it isn't asked for again.
+    case label(FoodDraft, note: String?, photo: Data? = nil)
+    /// `barcode` was scanned but not found; whatever this leads to is saved under it.
+    case product(barcode: String?, note: String?)
+    case matches(ProductSearch)
     case review(FoodDraft, note: String?)
     case edit(Food)
     case amount(Food)
+}
+
+extension FoodStep {
+    /// Where an Open Food Facts entry leads: to the review when it has every number, otherwise to the label.
+    static func found(_ d: FoodDraft) -> FoodStep {
+        if d.isComplete, !d.name.isEmpty { return .review(d, note: "From Open Food Facts, which anyone can edit. Check it against the pack.") }
+        return .label(FoodDraft(name: d.name, barcode: d.barcode), note: d.missing.isEmpty && d.looksWrong
+            ? "The numbers in Open Food Facts don't add up. Photograph the label instead."
+            : "Open Food Facts doesn't have everything for this one. Photograph the label to fill it in.")
+    }
 }
 
 extension View {
@@ -29,7 +43,9 @@ private struct FoodStepView: View {
     var body: some View {
         switch step {
         case .scan: BarcodePage(path: $path)
-        case .label(let draft, let note): LabelPage(known: draft, note: note, path: $path)
+        case .label(let draft, let note, let photo): LabelPage(known: draft, note: note, photo: photo, path: $path)
+        case .product(let barcode, let note): ProductPhotoPage(barcode: barcode, note: note, path: $path)
+        case .matches(let search): ProductMatchesPage(search: search, path: $path)
         case .review(let draft, let note):
             FoodForm(draft: draft, note: note) { food in
                 store.addFood(food)
@@ -81,6 +97,7 @@ private struct BarcodePage: View {
                     Button("Look up") { look(up: typed) }.buttonStyle(.borderless).disabled(typed.isEmpty || busy)
                 }
                 PhotosPicker("Use a photo of the barcode", selection: $photo, matching: .images).disabled(busy)
+                Button("Photograph the product instead") { path.append(.product(barcode: nil, note: nil)) }
                 Button("Photograph the label instead") { path.append(.label(FoodDraft(), note: nil)) }
                 if busy { HStack { Text("Looking it up"); Spacer(); ProgressView() } }
             } footer: {
@@ -109,7 +126,7 @@ private struct BarcodePage: View {
             guard let data else { (busy, problem) = (false, "Lilac couldn't open that photo."); return }
             let code = await ProductService.shared.barcode(in: data)
             busy = false
-            if let code { look(up: code) } else { problem = "No barcode found in that photo. Try one that's closer and in focus, or type the number." }
+            if let code { look(up: code) } else { problem = "No barcode found in that photo. Try one that's closer and in focus, type the number, or photograph the product." }
         }
     }
 
@@ -131,15 +148,7 @@ private struct BarcodePage: View {
                 let found = try await ProductService.shared.lookup(code)
                 // They may have gone back while it was loading.
                 guard visible else { return }
-                if let d = found, d.isComplete, !d.name.isEmpty {
-                    path.append(.review(d, note: "From Open Food Facts, which anyone can edit. Check it against the pack."))
-                } else if let d = found {
-                    path.append(.label(FoodDraft(name: d.name, barcode: code), note: d.missing.isEmpty && d.looksWrong
-                        ? "The numbers in Open Food Facts don't add up. Photograph the label instead."
-                        : "Open Food Facts doesn't have everything for this one. Photograph the label to fill it in."))
-                } else {
-                    path.append(.label(FoodDraft(barcode: code), note: "This product isn't in Open Food Facts yet. Photograph its label and Lilac will remember it."))
-                }
+                path.append(found.map(FoodStep.found) ?? .product(barcode: code, note: "This barcode isn't in Open Food Facts yet. Find the product by its name or label and Lilac will know the barcode next time."))
             } catch is CancellationError {} catch { problem = error.localizedDescription }
         }
     }
@@ -180,7 +189,9 @@ private struct LabelPage: View {
     @Environment(AppStore.self) private var store
     var known: FoodDraft
     var note: String?
+    var photo: Data?
     @Binding var path: [FoodStep]
+    @State private var usedPhoto = false
     @State private var photos: [Data] = []
     @State private var draft: FoodDraft?
     @State private var ask: String?
@@ -199,7 +210,7 @@ private struct LabelPage: View {
         Form {
             if let note { Text(note) }
             if DeepSeekService.shared.isConnected {
-                if !photos.isEmpty { Section { thumbnails } }
+                if !photos.isEmpty { Section { PhotoStrip(photos: photos) } }
                 if let ask { Section { Label(ask, systemImage: "camera.viewfinder").foregroundStyle(Color.ink) } header: { Text("One more photo needed") } }
                 Section {
                     if canAdd {
@@ -239,17 +250,13 @@ private struct LabelPage: View {
                 if let data, let image = UIImage(data: data) { add(image) } else { problem = "Lilac couldn't open that photo." }
             }
         }
-        .onDisappear { if !camera { reading?.cancel() } }
-    }
-
-    private var thumbnails: some View {
-        HStack(spacing: 10) {
-            ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
-                if let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 10)).accessibilityLabel("Photo \(i + 1)")
-                }
-            }
+        .onAppear {
+            guard let photo, !usedPhoto, DeepSeekService.shared.isConnected else { return }
+            usedPhoto = true
+            photos = [photo]
+            read()
         }
+        .onDisappear { if !camera { reading?.cancel() } }
     }
 
     /// The label wins on numbers: mixing two sources could pair a serving size with the wrong calories.
@@ -291,7 +298,20 @@ private struct LabelPage: View {
     }
 }
 
-private struct LabelCamera: UIViewControllerRepresentable {
+struct PhotoStrip: View {
+    var photos: [Data]
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
+                if let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 10)).accessibilityLabel("Photo \(i + 1)")
+                }
+            }
+        }
+    }
+}
+
+struct LabelCamera: UIViewControllerRepresentable {
     @Environment(\.dismiss) private var dismiss
     var taken: (UIImage) -> Void
 
@@ -325,7 +345,8 @@ struct FoodForm: View {
     private let id: UUID
     @State private var draft: FoodDraft
     @State private var busy = false
-    @State private var estimated = false
+    /// The calories DeepSeek gave. Typing over them makes the food the person's own numbers.
+    @State private var guessed: Double?
     @State private var problem: String?
 
     init(draft: FoodDraft, id: UUID = UUID(), note: String? = nil, save: @escaping (Food) -> Void) {
@@ -336,7 +357,10 @@ struct FoodForm: View {
         // Nothing known yet: 100 g is how most labels are written.
         if d.quantity == nil, d.kcal == nil { d.quantity = 100 }
         _draft = State(initialValue: d)
+        _guessed = State(initialValue: d.estimated ? d.kcal : nil)
     }
+
+    private var estimated: Bool { guessed != nil && draft.kcal == guessed }
 
     private var name: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -356,7 +380,7 @@ struct FoodForm: View {
                     Button { estimate() } label: { HStack { Text(busy ? "Estimating" : "Estimate from the name"); if busy { Spacer(); ProgressView() } } }
                         .disabled(name.isEmpty || busy)
                 }
-            } header: { Text(estimated ? "Estimate, check it" : "From the label") } footer: {
+            } header: { Text(estimated ? "Estimate, check it" : "Nutrition") } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     if let problem { Text(problem).foregroundStyle(Color.rose) }
                     if draft.looksWrong { Text("The calories don't match the protein, carbs and fat. Check for a wrong digit.").foregroundStyle(Color.rose) }
@@ -371,7 +395,7 @@ struct FoodForm: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     save(Food(id: id, name: name, quantity: draft.quantity ?? 100, unit: draft.unit,
-                              macros: Macros(kcal: draft.kcal ?? 0, protein: draft.protein ?? 0, carbs: draft.carbs ?? 0, fat: draft.fat ?? 0), barcode: draft.barcode))
+                              macros: Macros(kcal: draft.kcal ?? 0, protein: draft.protein ?? 0, carbs: draft.carbs ?? 0, fat: draft.fat ?? 0), barcode: draft.barcode, estimated: estimated ? true : nil))
                 }
                 .disabled(name.isEmpty || draft.kcal == nil || (draft.quantity ?? 0) <= 0 || busy)
             }
@@ -390,7 +414,7 @@ struct FoodForm: View {
                 let m = foods.map(\.macros).total
                 draft.quantity = quantity
                 (draft.kcal, draft.protein, draft.carbs, draft.fat) = (m.kcal, m.protein, m.carbs, m.fat)
-                estimated = true
+                guessed = m.kcal
             } catch is CancellationError {} catch { problem = error.localizedDescription }
         }
     }
@@ -410,7 +434,7 @@ private struct AmountPage: View {
     var body: some View {
         Form {
             OptionalNumber(title: "Amount", unit: food.unit, value: $value)
-            if let value { LabeledContent("Calories", value: kcal(food.macros(for: value).kcal)) }
+            if let value { LabeledContent(food.estimated == true ? "Calories, estimated" : "Calories", value: kcal(food.macros(for: value).kcal)) }
         }
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle(food.name).navigationBarTitleDisplayMode(.inline)

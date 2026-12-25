@@ -195,7 +195,7 @@ struct DayStrip: View {
     }
 }
 
-/// Pick a saved food, or add one by barcode, label photo or typing.
+/// Pick a saved food, or add one by barcode, product photo, label photo or typing.
 struct AddFoodSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -214,6 +214,7 @@ struct AddFoodSheet: View {
             List {
                 Section {
                     Button("Scan a barcode", systemImage: "barcode.viewfinder") { path = [.scan] }
+                    Button("Photograph the product", systemImage: "shippingbox") { path = [.product(barcode: nil, note: nil)] }
                     Button("Photograph a label", systemImage: "camera") { path = [.label(FoodDraft(name: search), note: nil)] }
                     Button("Type it in", systemImage: "square.and.pencil") { path = [.review(FoodDraft(name: search), note: nil)] }
                 }
@@ -221,7 +222,7 @@ struct AddFoodSheet: View {
                     Section("Your foods") {
                         ForEach(matches) { f in
                             Button { path = [.amount(f)] } label: {
-                                LabeledContent(f.name) { Text("\(kcal(f.macros.kcal)) per \(amount(f.quantity, f.unit))").font(.footnote) }
+                                LabeledContent(f.name) { Text("\(kcal(f.macros.kcal)) per \(amount(f.quantity, f.unit))\(f.estimated == true ? ", estimate" : "")").font(.footnote) }
                             }
                             .foregroundStyle(Color.ink)
                             .swipeActions {
@@ -241,7 +242,7 @@ struct AddFoodSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .foodSteps($path) { f, quantity in
-                add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity)))
+                add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity), estimated: f.estimated))
                 dismiss()
             }
         }
@@ -273,6 +274,7 @@ struct ExtrasSheet: View {
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || busy || !DeepSeekService.shared.isConnected)
                     if !DeepSeekService.shared.isConnected { Button("Add a DeepSeek key") { addKey = true } }
                     Button("Scan a barcode") { path = [.scan] }
+                    Button("Photograph the product") { path = [.product(barcode: nil, note: nil)] }
                     Button("Photograph a label") { path = [.label(FoodDraft(), note: nil)] }
                     Button("Enter the numbers myself") { path = [.review(FoodDraft(name: text), note: nil)] }
                 } header: { Text("What else did you eat?") } footer: {
@@ -326,7 +328,7 @@ struct ExtrasSheet: View {
             }
             .sheet(isPresented: $addKey) { DeepSeekSheet() }
             .foodSteps($path) { f, quantity in
-                store.addExtras([ExtraFood(name: f.name, amount: amount(quantity, f.unit), macros: f.macros(for: quantity))], on: day)
+                store.addExtras([ExtraFood(name: f.name, amount: amount(quantity, f.unit), macros: f.macros(for: quantity), estimated: f.estimated == true)], on: day)
                 dismiss()
             }
         }
