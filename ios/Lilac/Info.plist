@@ -38,11 +38,13 @@
 	<key>LilacBuildTime</key>
 	<string>$(LILAC_BUILD_TIME)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Lilac scans barcodes, photographs nutrition labels and takes your progress photos. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek. Progress photos stay on this iPhone.</string>
+	<string>Lilac scans barcodes, photographs products and labels, and takes your progress photos. Barcodes and product words go to Open Food Facts, and product and label photos go to DeepSeek. Progress photos stay on this iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Lilac uses Face ID to keep your progress photos private.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. They stay on this iPhone.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Lilac adds a card to your photos only when you choose Save Image while sharing.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
