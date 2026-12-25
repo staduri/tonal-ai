@@ -256,6 +256,18 @@ private struct Refused: Error {}
         #expect(!WorkoutWish.read("no chest").target.muscles.contains("Chest"))
     }
 
+    @Test func whatHurtsIsLeftOut() {
+        let a = WorkoutWish.read("Heavy back and biceps, 30 minutes, my shoulder is sore")
+        #expect(a.muscles == ["Back", "Biceps"] && a.avoid == ["Shoulders"] && a.style == .strength && a.minutes == 30)
+        for t in ["back and biceps my shoulders are a bit sore", "back and biceps, pain in my left shoulder", "back and biceps, sore shoulders"] {
+            #expect(WorkoutWish.read(t).muscles == ["Back", "Biceps"] && WorkoutWish.read(t).avoid == ["Shoulders"], "\(t)")
+        }
+        #expect(WorkoutWish.read("arms, my back and shoulders are sore").avoid == ["Back", "Shoulders"])
+        #expect(WorkoutWish.read("sore legs yesterday, arms today").muscles.contains("Biceps"))
+        #expect(WorkoutWish.read("not bad, more back").muscles == ["Back"])
+        #expect(WorkoutWish.mentionsPain("my shoulder is sore"))
+    }
+
     @Test func painIsNoticed() {
         for t in ["my shoulder hurts", "knee injury", "I have a bad back", "Tendonitis in my elbow"] { #expect(WorkoutWish.mentionsPain(t)) }
         for t in ["back and biceps", "not bad, more back", "sore legs yesterday, arms today"] { #expect(!WorkoutWish.mentionsPain(t)) }

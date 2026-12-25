@@ -107,6 +107,7 @@ public struct WorkoutWish: Codable, Hashable, Sendable {
                 negated = false
             }
         }
+        wish.avoid += sore(words)
         wish.avoid = Muscle.all.filter(wish.avoid.contains)
         wish.muscles = Muscle.all.filter { wanted.contains($0) && !wish.avoid.contains($0) }
         let has = { (options: [String]) in !Set(options).isDisjoint(with: words) }
@@ -121,6 +122,34 @@ public struct WorkoutWish: Codable, Hashable, Sendable {
         else if has(["mat"]) && !without(["mat"]) || joined.contains("and floor") { wish.equipment = .any }
         if let m = minutes(words) { wish.minutes = m }
         return wish
+    }
+
+    private static let hurtStarts = ["pain", "hurt", "injur", "sprain", "tendon", "tendin", "hernia", "surger", "rehab", "physio", "ache", "aching", "arthrit"]
+    private static let hurtWords: Set = ["sore", "torn", "tore", "strained", "slipped", "sciatica", "stiff", "bad", "dodgy", "pulled", "tweaked"]
+    private static func hurts(_ w: String) -> Bool { hurtWords.contains(w) || hurtStarts.contains { w.hasPrefix($0) } }
+
+    /// Muscles said to hurt, before the word ("my shoulder is a bit sore") or after it ("pain in my left shoulder").
+    private static func sore(_ words: [String]) -> [String] {
+        let before: Set = ["is", "are", "feels", "feel", "feeling", "still", "really", "very", "so", "a", "bit", "little", "quite", "pretty", "kinda", "has", "have", "been", "was", "got", "too"]
+        let after: Set = ["in", "my", "the", "a", "left", "right", "lower", "upper", "both", "around", "from", "to", "with", "on", "of", "and"]
+        var out: [String] = []
+        for i in words.indices where hurts(words[i]) {
+            var j = i - 1, seen = false
+            // "Back and shoulders are sore" is about both.
+            while j >= 0 {
+                if let found = groups[words[j]], !seen || words[j + 1] == "and" || words[j + 1] == "or" { (out, seen) = (out + found, true) }
+                else if seen ? words[j] != "and" && words[j] != "or" && words[j] != "my" : !before.contains(words[j]) { break }
+                j -= 1
+            }
+            if seen { continue }
+            j = i + 1
+            while j < words.count {
+                if let found = groups[words[j]], !after.contains(words[j]) || j + 1 >= words.count || groups[words[j + 1]] == nil { (out, seen) = (out + found, true) }
+                else if !after.contains(words[j]) && !hurts(words[j]) { break }
+                j += 1
+            }
+        }
+        return out
     }
 
     private static func minutes(_ words: [String]) -> Int? {
@@ -145,9 +174,13 @@ public struct WorkoutWish: Codable, Hashable, Sendable {
     /// Lilac says so when someone brings up pain or an injury, because it can't judge that.
     public static func mentionsPain(_ text: String) -> Bool {
         let words = words(text)
-        let starts = ["pain", "hurt", "injur", "sprain", "tendon", "tendin", "hernia", "surger", "rehab", "physio", "ache", "aching", "arthrit"]
-        if words.contains(where: { w in starts.contains { w.hasPrefix($0) } || ["torn", "strained", "slipped", "sciatica"].contains(w) }) { return true }
-        return zip(words, words.dropFirst()).contains { a, b in ["bad", "dodgy", "sore"].contains(a) && ["knee", "knees", "back", "shoulder", "shoulders", "hip", "hips", "wrist", "elbow", "neck", "ankle"].contains(b) }
+        let joints: Set = ["knee", "knees", "back", "shoulder", "shoulders", "hip", "hips", "wrist", "elbow", "neck", "ankle"]
+        if words.contains(where: { w in hurtStarts.contains { w.hasPrefix($0) } || ["torn", "strained", "slipped", "sciatica"].contains(w) }) { return true }
+        if zip(words, words.dropFirst()).contains(where: { a, b in ["bad", "dodgy", "sore"].contains(a) && joints.contains(b) }) { return true }
+        // "My shoulder is a bit sore"
+        return words.indices.contains { i in
+            joints.contains(words[i]) && words[(i + 1)...].prefix(5).prefix { $0 != "," }.contains { ["sore", "bad", "dodgy", "stiff"].contains($0) }
+        }
     }
     public static let painNote = "Lilac can't judge what's safe for an injury."
 }
