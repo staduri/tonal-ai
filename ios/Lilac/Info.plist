@@ -52,7 +52,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Lilac uses Face ID to keep your progress photos private.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. The readings stay on this iPhone. If you ask DeepSeek for a summary, it is told how many activities you finished, including ones ticked off by Apple Health.</string>
+	<string>Lilac reads your height, weight, birth date, sex, body composition, heart readings, fitness, sleep, activity and workouts to suggest targets, tick off your plan and show your progress. The readings stay on this iPhone. If you ask DeepSeek for a summary, it is told how many activities you finished, including ones ticked off by Apple Health.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Lilac only reads from Apple Health. It never adds, changes or deletes anything there.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
