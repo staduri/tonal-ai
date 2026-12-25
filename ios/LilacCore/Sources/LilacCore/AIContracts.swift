@@ -51,18 +51,18 @@ public enum AI {
     // MARK: Workout
 
     /// Candidates are numbered and the model answers with numbers, so it cannot invent a movement.
-    public static func workoutPrompt(focus: Focus, minutes: Int, candidates: [TonalMovement], readiness: [String: Int],
+    public static func workoutPrompt(_ target: WorkoutTarget, minutes: Int, candidates: [TonalMovement], readiness: [String: Int],
                                      recent: [String], light: Bool) -> Prompt {
         let list = candidates.enumerated().map { "\($0.offset). \($0.element.name) [\($0.element.muscleGroups.joined(separator: ", "))]\($0.element.countReps ? "" : " timed")" }
-        let ready = focus.muscles.compactMap { m in readiness[m].map { "\(m) \($0)%" } }.joined(separator: ", ")
+        let ready = target.muscles.compactMap { m in readiness[m].map { "\(m) \($0)%" } }.joined(separator: ", ")
         return Prompt(system: """
         You are a strength coach building one workout for a Tonal cable machine. Reply with json only, in this shape:
         {"title":"Chest + Triceps","exercises":[{"n":12,"sets":3,"amount":10,"block":0},{"n":4,"sets":3,"amount":10,"block":0}]}
-        n is the movement's number in the list. amount is reps, or seconds for timed movements. Two exercises with the same \
-        block number alternate as a superset. Put big compound lifts first, balance the target muscles, never repeat a movement.
+        n is the movement's number in the list. amount is reps, or seconds for timed movements. Exercises with the same \
+        block number alternate as a superset or circuit. Put big compound lifts first, balance the target muscles, never repeat a movement.
         """, user: """
-        Focus: \(focus.name). Time: \(minutes) minutes, about \(TonalWorkoutBuilder.exerciseCount(minutes: minutes)) exercises.
-        \(light ? "Make it a light recovery session: 2 sets each, easier movements." : "Normal effort: 3 to 4 sets.")
+        Focus: \(target.focus?.name ?? target.muscles.joined(separator: ", ")). Time: \(minutes) minutes, about \(TonalWorkoutBuilder.exerciseCount(minutes: minutes, style: target.style)) exercises.
+        \(light ? "Make it a light recovery session: 2 sets each, easier movements." : target.style == .balanced ? "Normal effort: 3 to 4 sets." : "Style: \(target.style.name), \(target.style.detail).")
         Muscle readiness: \(ready.isEmpty ? "unknown" : ready).
         Used recently, prefer others: \(recent.isEmpty ? "none" : recent.prefix(12).joined(separator: "; ")).
         Movements:
@@ -70,7 +70,7 @@ public enum AI {
         """, maxTokens: 1200)
     }
 
-    public static func parseWorkout(_ json: String, focus: Focus, candidates: [TonalMovement]) throws -> TonalDraft {
+    public static func parseWorkout(_ json: String, target: WorkoutTarget, candidates: [TonalMovement]) throws -> TonalDraft {
         struct Reply: Decodable {
             struct Exercise: Decodable { var n: Int; var sets: Int; var amount: Int; var block: Int? }
             var title: String?
@@ -86,7 +86,7 @@ public enum AI {
                                       block: e.block ?? 100 + i))
         }
         guard picks.count >= 3 else { throw Failure.unusable }
-        return TonalDraft(title: focus.name, exercises: Array(picks.prefix(12)))
+        return TonalDraft(title: target.title, exercises: Array(picks.prefix(12)).regrouped())
     }
 
     // MARK: Weekly review

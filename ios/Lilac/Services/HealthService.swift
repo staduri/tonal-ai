@@ -82,21 +82,12 @@ final class HealthService: @unchecked Sendable {
     func workouts(from start: Date, to end: Date? = nil) async throws -> [RecordedWorkout] {
         let query = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: start, end: end))], sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).compactMap { w in
-            let kind: ActivityKind
-            let distance: HKQuantityTypeIdentifier
-            switch w.workoutActivityType {
-            case .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining: (kind, distance) = (.strength, .distanceWalkingRunning)
-            case .walking, .hiking: (kind, distance) = (.walk, .distanceWalkingRunning)
-            case .running: (kind, distance) = (.run, .distanceWalkingRunning)
-            case .cycling: (kind, distance) = (.bike, .distanceCycling)
-            case .swimming: (kind, distance) = (.swim, .distanceSwimming)
-            default: return nil
-            }
+            guard let (kind, name) = w.workoutActivityType.lilacKind else { return nil }
             return RecordedWorkout(
                 id: w.uuid.uuidString, kind: kind, start: w.startDate, end: w.endDate,
                 kcal: w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()).rounded(),
-                km: w.statistics(for: HKQuantityType(distance))?.sumQuantity().map { ($0.doubleValue(for: .meterUnit(with: .kilo)) * 100).rounded() / 100 },
-                fromTonal: w.sourceRevision.source.bundleIdentifier.lowercased().contains("tonal"))
+                km: kind.distanceType.flatMap { w.statistics(for: HKQuantityType($0))?.sumQuantity() }.map { ($0.doubleValue(for: .meterUnit(with: .kilo)) * 100).rounded() / 100 },
+                fromTonal: w.sourceRevision.source.bundleIdentifier.lowercased().contains("tonal"), name: name)
         }
     }
 

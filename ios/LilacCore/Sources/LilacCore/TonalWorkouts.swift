@@ -46,6 +46,7 @@ public struct ExercisePick: Codable, Hashable, Sendable, Identifiable {
     public var countReps: Bool
     /// Exercises sharing a block alternate as a superset.
     public var block: Int
+    public var mode: SetMode?
 
     public init(id: UUID = UUID(), movement: TonalMovement, sets: Int, amount: Int, block: Int) {
         self.id = id
@@ -67,6 +68,8 @@ public struct TonalDraft: Codable, Hashable, Sendable {
     public var tonalID: String?
     /// Set before asking Tonal to create it and cleared by the answer. Still set means the answer was lost.
     public var sending: Bool?
+    /// Put together by hand, so no automatic draft may replace it.
+    public var custom: Bool?
 
     public init(title: String, exercises: [ExercisePick], estimatedMinutes: Int? = nil, tonalID: String? = nil) {
         self.title = title
@@ -76,6 +79,13 @@ public struct TonalDraft: Codable, Hashable, Sendable {
     }
 
     public var totalSets: Int { exercises.map(\.sets).reduce(0, +) }
+
+    /// The same workout without its link to Tonal.
+    public var unsent: TonalDraft {
+        var copy = self
+        (copy.tonalID, copy.sending) = (nil, nil)
+        return copy
+    }
 }
 
 /// Wire format for `/user-workouts` and `/user-workouts/estimate`.
@@ -113,39 +123,47 @@ public enum TonalWorkoutBuilder {
                 var opensRound = true
                 for (index, e) in group.enumerated() where round <= e.sets {
                     defer { opensRound = false }
-                    out.append(TonalSet(
+                    var set = TonalSet(
                         movementId: e.movementID, blockNumber: number, setGroup: index, blockStart: opensRound,
                         repetition: round, repetitionTotal: e.sets, round: round,
                         prescribedReps: e.countReps ? e.amount : nil,
-                        prescribedDuration: e.countReps ? nil : e.amount))
+                        prescribedDuration: e.countReps ? nil : e.amount)
+                    set.warmUp = e.setMode == .warmUp
+                    set.eccentric = e.setMode == .eccentric
+                    set.chains = e.setMode == .chains
+                    set.burnout = e.setMode == .burnout
+                    set.spotter = e.setMode == .spotter
+                    out.append(set)
                 }
             }
         }
         return out
     }
 
-    public static func candidates(focus: Focus, movements: [TonalMovement]) -> [TonalMovement] {
+    public static func candidates(for target: WorkoutTarget, movements: [TonalMovement]) -> [TonalMovement] {
         movements.filter { m in
             m.active && m.onMachine && m.skillLevel <= 2 && !m.muscleGroups.isEmpty
-                && focus.muscles.contains(where: { m.hits($0) })
+                && target.muscles.contains(where: { m.hits($0) })
         }
     }
 
-    /// Exercises that fit in the time, at three sets each with rest.
-    public static func exerciseCount(minutes: Int) -> Int { min(10, max(3, Int((Double(minutes) / 5).rounded()))) }
+    /// Exercises that roughly fit in the time, with rest.
+    public static func exerciseCount(minutes: Int, style: WorkoutStyle = .balanced) -> Int {
+        min(10, max(3, Int((Double(minutes) / style.minutesPerExercise).rounded())))
+    }
 
     /// Rule-based workout, used without a DeepSeek key or when its answer is unusable.
     /// `seed` changes the picks from week to week while staying repeatable.
-    public static func build(focus: Focus, minutes: Int, movements: [TonalMovement], seed: Int,
+    public static func build(_ target: WorkoutTarget, minutes: Int, movements: [TonalMovement], seed: Int,
                              recent: Set<String> = [], light: Bool = false) -> TonalDraft? {
-        let pool = candidates(focus: focus, movements: movements)
+        let pool = candidates(for: target, movements: movements)
         guard !pool.isEmpty else { return nil }
-        let wanted = exerciseCount(minutes: light ? minutes * 3 / 4 : minutes)
+        let wanted = exerciseCount(minutes: light ? minutes * 3 / 4 : minutes, style: target.style)
         var chosen: [TonalMovement] = []
         var turn = 0
         var misses = 0
-        while chosen.count < wanted, misses < focus.muscles.count {
-            let muscle = focus.muscles[turn % focus.muscles.count]
+        while chosen.count < wanted, misses < target.muscles.count {
+            let muscle = target.muscles[turn % target.muscles.count]
             turn += 1
             let options = pool
                 .filter { m in m.hits(muscle) && !chosen.contains(where: { $0.id == m.id }) }
@@ -160,10 +178,12 @@ public enum TonalWorkoutBuilder {
                 misses += 1
             }
         }
+        let style = target.style
         let picks = chosen.enumerated().map { i, m in
-            ExercisePick(movement: m, sets: light ? 2 : 3, amount: m.countReps ? (light ? 12 : 10) : 30, block: i / 2)
+            ExercisePick(movement: m, sets: light ? 2 : style.sets, amount: m.countReps ? (light ? max(12, style.reps) : style.reps) : style.seconds,
+                         block: i / style.groupSize)
         }
-        return TonalDraft(title: light ? "\(focus.name) (light)" : focus.name, exercises: picks)
+        return TonalDraft(title: light ? "\(target.title) (light)" : target.title, exercises: picks)
     }
 
     private static func rank(_ m: TonalMovement, _ muscle: String, _ recent: Set<String>, _ seed: Int) -> Int {

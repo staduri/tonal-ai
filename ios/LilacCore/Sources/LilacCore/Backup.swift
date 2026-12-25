@@ -13,9 +13,12 @@ public struct Archive: Codable, Hashable, Sendable {
     public var days: [DayRecord]
     public var measurements: [BodyMeasurement]
     public var plannedWeeks: [DayKey]
+    public var savedWorkouts: [SavedWorkout]?
 
     public init(createdAt: Date, profile: Profile, schedule: Schedule, usualWeek: UsualWeek, foods: [Food],
-                days: [DayRecord], measurements: [BodyMeasurement], plannedWeeks: [DayKey]) {
+                days: [DayRecord], measurements: [BodyMeasurement], plannedWeeks: [DayKey],
+                savedWorkouts: [SavedWorkout]? = nil) {
+        self.savedWorkouts = savedWorkouts
         self.version = Self.currentVersion
         self.createdAt = createdAt
         self.profile = profile
