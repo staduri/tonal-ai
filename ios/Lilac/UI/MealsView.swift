@@ -25,7 +25,6 @@ struct MealsView: View {
             .background(Color.canvas)
             .navigationTitle(day == store.today ? "Meals" : day.long)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { NavigationLink { HistoryView() } label: { Label("History", systemImage: "calendar") } }
                 ToolbarItem(placement: .topBarTrailing) { NavigationLink { UsualsView() } label: { Label("Your usuals", systemImage: "repeat") } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Bring in a Nuven meal", systemImage: "square.and.arrow.down") { importing = true }
@@ -157,6 +156,7 @@ struct MealSheet: View {
         NavigationStack {
             ScrollView { if let m = store.day(day).meal(slot) { MealSection(day: day, meal: m).padding(Space.edge) } }
                 .background(Color.canvas)
+                .navigationTitle(day == store.today ? "" : day.long).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -195,7 +195,7 @@ struct DayStrip: View {
     }
 }
 
-/// Pick a saved food, or add one by barcode, product photo, label photo or typing.
+/// Pick a saved food, or add one by barcode, photo of the pack or typing.
 struct AddFoodSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -214,8 +214,7 @@ struct AddFoodSheet: View {
             List {
                 Section {
                     Button("Scan a barcode", systemImage: "barcode.viewfinder") { path = [.scan] }
-                    Button("Photograph the product", systemImage: "shippingbox") { path = [.product(barcode: nil, note: nil)] }
-                    Button("Photograph a label", systemImage: "camera") { path = [.label(FoodDraft(name: search), note: nil)] }
+                    Button("Photograph the pack", systemImage: "camera") { path = [.product(barcode: nil, note: nil)] }
                     Button("Type it in", systemImage: "square.and.pencil") { path = [.review(FoodDraft(name: search), note: nil)] }
                 }
                 if !matches.isEmpty {
@@ -274,8 +273,7 @@ struct ExtrasSheet: View {
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || busy || !DeepSeekService.shared.isConnected)
                     if !DeepSeekService.shared.isConnected { Button("Add a DeepSeek key") { addKey = true } }
                     Button("Scan a barcode") { path = [.scan] }
-                    Button("Photograph the product") { path = [.product(barcode: nil, note: nil)] }
-                    Button("Photograph a label") { path = [.label(FoodDraft(), note: nil)] }
+                    Button("Photograph the pack") { path = [.product(barcode: nil, note: nil)] }
                     Button("Enter the numbers myself") { path = [.review(FoodDraft(name: text), note: nil)] }
                 } header: { Text("What else did you eat?") } footer: {
                     if let problem { Text(problem).foregroundStyle(Color.rose) } else if !DeepSeekService.shared.isConnected {
@@ -319,7 +317,7 @@ struct ExtrasSheet: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
-            .navigationTitle("Add extra").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(day == store.today ? "Add extra" : "Extra for \(day.long)").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
