@@ -195,59 +195,6 @@ struct DayStrip: View {
     }
 }
 
-/// Pick a saved food, or add one by barcode, photo of the pack or typing.
-struct AddFoodSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    var title: String
-    var add: (MealItem) -> Void
-    @State private var search = ""
-    @State private var path: [FoodStep] = []
-
-    private var matches: [Food] {
-        store.foods.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                Section {
-                    Button("Scan a barcode", systemImage: "barcode.viewfinder") { path = [.scan] }
-                    Button("Photograph the pack", systemImage: "camera") { path = [.product(barcode: nil, note: nil)] }
-                    Button("Type it in", systemImage: "square.and.pencil") { path = [.review(FoodDraft(name: search), note: nil)] }
-                }
-                if !matches.isEmpty {
-                    Section("Your foods") {
-                        ForEach(matches) { f in
-                            Button { path = [.amount(f)] } label: {
-                                LabeledContent(f.name) { Text("\(kcal(f.macros.kcal)) per \(amount(f.quantity, f.unit))\(f.estimated == true ? ", estimate" : "")").font(.footnote) }
-                            }
-                            .foregroundStyle(Color.ink)
-                            .swipeActions {
-                                Button("Delete", role: .destructive) { store.deleteFood(f) }.tint(.red)
-                                Button("Edit") { path = [.edit(f)] }.tint(.lavender)
-                            }
-                        }
-                    }
-                } else if !store.foods.isEmpty {
-                    Text("None of your foods match.").foregroundStyle(Color.muted)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.canvas)
-            .searchable(text: $search, prompt: "Search your foods")
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .foodSteps($path) { f, quantity in
-                add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity), estimated: f.estimated))
-                dismiss()
-            }
-        }
-    }
-}
-
 /// "Any excess": describe it in words, check the estimate, add it.
 struct ExtrasSheet: View {
     @Environment(AppStore.self) private var store
@@ -255,6 +202,7 @@ struct ExtrasSheet: View {
     var day: DayKey
     @State private var text = ""
     @State private var found: [ExtraFood] = []
+    @State private var suggester = FoodSuggester()
     @State private var busy = false
     @State private var problem: String?
     @State private var path: [FoodStep] = []
@@ -278,6 +226,7 @@ struct ExtrasSheet: View {
                         Text("This copy of Lilac can't estimate. Enter the numbers yourself.")
                     }
                 }
+                if found.isEmpty { FoodMatches(text: text, suggester: suggester) { path = [.amount($0)] } }
                 if !found.isEmpty {
                     Section("Check the estimate") {
                         ForEach($found) { $e in
@@ -298,7 +247,7 @@ struct ExtrasSheet: View {
                         .onDelete { found.remove(atOffsets: $0) }
                     }
                 }
-                if found.isEmpty, !store.recentExtras.isEmpty {
+                if found.isEmpty, text.isEmpty, !store.recentExtras.isEmpty {
                     Section("Again") {
                         ForEach(store.recentExtras) { e in
                             Button {
@@ -315,6 +264,7 @@ struct ExtrasSheet: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
+            .task(id: text) { await suggester.suggest(text, from: store.knownFoods) }
             .navigationTitle(day == store.today ? "Add extra" : "Extra for \(day.long)").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
