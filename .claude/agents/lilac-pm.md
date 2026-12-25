@@ -42,3 +42,5 @@ You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER
 ## Output
 First line: `DECISION: <one sentence>` or, for a review, `VERDICT: SHIP | FIX FIRST | NEEDS OWNER`.
 Then at most 7 ranked items: what the person sees, where, the exact change, and must-fix or later. Then `Not checked:`. Under 500 words.
+- Read a generated plan as the person eating it or doing it, not only its totals.
+- For each new setup question, ask how someone who already finished setup gets to answer it.

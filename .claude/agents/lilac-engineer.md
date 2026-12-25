@@ -43,3 +43,5 @@ You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER
 ## Output
 First line: `DECISION: <one sentence>` or, for a review, `VERDICT: SHIP | FIX FIRST | NEEDS OWNER`.
 Then at most 7 ranked findings: `file:line`, failure, smallest fix, must-fix or later. Then `Ran:` and `Not checked:`. Under 500 words.
+- Builders test the parts, so review the joins: setup into planner, planner into creator, creator into the send queue.
+- For anything parsed from plain words, try the sentence that means the opposite ("my shoulder is sore").

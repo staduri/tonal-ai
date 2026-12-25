@@ -32,3 +32,12 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-24 | What does Today say on a day with nothing planned? | "Set up your day" only when there is no usual week; otherwise "Nothing planned today". Never "everything is logged" unless it is | lilac-pm |
 | 2026-12-24 | "Eat early" logged a whole meal in one tap | Now "Already ate it", which opens the meal | lilac-pm |
 | 2026-12-24 | Rows with nothing planned on Progress | Hidden; "0 of 0" reads like a failure | lilac-pm |
+| 2026-12-24 | What opens after setup? | The planner, for this week if 3 days are left, otherwise the next | lilac-pm |
+| 2026-12-24 | Does the planner touch days already planned? | No, unless "Replace unlogged days" is tapped; logged or hand-made things always stay | lilac-pm |
+| 2026-12-24 | Who gets a calorie deficit? | Nobody until the year they turn 19 | builder |
+| 2026-12-24 | What is kept from Apple Health at setup? | Height, birth year and sex, once confirmed. Weight and activity readings never | builder |
+| 2026-12-24 | When do weekly backups run? | On leaving the app when due; a late or failed one retries on opening | builder |
+| 2026-12-24 | Someone says a muscle is sore? | It is left out, and the app says it can't judge injuries. It doesn't block | main session |
+| 2026-12-24 | How do people from the first setup set activity and goal? | A link at the top of the planner's questions | main session |
+| 2026-12-24 | Join a Tonal program from Lilac? | No known way, so "Follow in Lilac" or "Join in the Tonal app". Never guess a write | lilac-engineer |
+| 2026-12-24 | Ship Claude instead of DeepSeek? | No. It would need its own paid key with the same exposure | main session |

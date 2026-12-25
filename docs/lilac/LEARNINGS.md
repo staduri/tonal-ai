@@ -15,6 +15,10 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Bound typed numbers at both ends. Height accepted a seven-digit number.
 - A `Menu` in a list row only responds on its label. Give the label the full width and `contentShape(.rect)`.
 - `chartYScale(domain: .automatic(includesZero: false))` drew upside down with one value. Set the range, and draw no chart for one reading.
+- A Form row's rounded corners clip big text in its header row. Put page titles in a section `header` with `fixedSize(vertical)`.
+- Pages that swap with a transition overlap for a moment. Use a `ZStack`, or both squeeze into the height.
+- `.task` on an empty `Group` never runs. An alert on the root view may stay hidden under a sheet. Pushing a page fires `onDisappear`, so don't cancel work there.
+
 
 ## Data
 - Days before the first saved day are not missed days. Summaries use saved days only.
@@ -22,6 +26,9 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Apple Health values never go to disk, including the widget file.
 - Tonal's create call can succeed and still time out. Mark the workout as sending first, then look for it before sending again.
 - New saved fields must be optional, with a test that decodes the old JSON.
+- iCloud Keychain keeps one recovery key. Look for an earlier backup before making a new key, or old backups lock.
+- Test an update with the previous build's stored JSON, not one written from memory.
+
 
 ## Services
 - DeepSeek `deepseek-flash` reads images (base64 `image_url`), so labels need no second provider. Its JSON mode can return blanks: retry once, then fall back.
@@ -47,6 +54,10 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Trace the app as a person who uses half of it (meals only, or workouts only). "Looks good" was unreachable for a meals-only week because emptiness checked activities alone.
 - A `role: .destructive` swipe button takes the app's tint, so Delete looked like Edit. Add `.tint(.red)`.
 - After changing stored data from inside a form (restore, undo), refresh the form's own copy or it saves the old values back.
+- When a build value turns a feature on, look at that feature in the running app. The Google button was missing because the id came without its ending, and every test passed.
+- Put a small made-up `tonal-movements.json` in the simulator's caches folder to test workout screens without an account.
+- Fill rows from the bottom up in the simulator: rows above don't move when hints disappear.
+
 
 ## Many builders at once
 - Combine the branches early in a test-only branch and compile. A new activity type in one branch broke a `switch` in another; both were green alone.
@@ -87,6 +98,10 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Open Food Facts search needs every word to match and returns 400 on stray quotes or colons. Join words with OR, then keep results that share words.
 - Tonal resends are matched by title, so titles must be unique, and a failed title check must stop the send.
 - `LabeledContent` drops its value to a new line when the label runs long. Use an `HStack` in lists that must line up.
+- A muscle named with "sore" or "hurts" is one to avoid. Plain keyword matching trained it instead.
+- Meals that only hit the numbers look silly. Never two of the same food in a meal, and cap dense ones.
+- Save the placed session's id before sending, or a retry adds a second one.
+
 
 ## Packaging
 - Values that can't be in git go in `ios/Secrets.xcconfig` and `ios/private/`. New worktrees don't get them, so the app must build and run without them. XcodeGen's `optional: true` still adds the file, so copy it with a script, and test with the file moved away.
