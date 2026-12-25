@@ -43,3 +43,35 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Trace the app as a person who uses half of it (meals only, or workouts only). "Looks good" was unreachable for a meals-only week because emptiness checked activities alone.
 - A `role: .destructive` swipe button takes the app's tint, so Delete looked like Edit. Add `.tint(.red)`.
 - After changing stored data from inside a form (restore, undo), refresh the form's own copy or it saves the old values back.
+
+## Many builders at once
+- Combine the branches early in a test-only branch and compile. A new activity type in one branch broke a `switch` in another; both were green alone.
+- Merging in order gives a stack for free: push each merge as its feature's branch, and every pull request shows only its own change.
+- `project.yml` permission texts conflicted in four merges. Give one builder all of them, or settle the wording first.
+- When two builders need the same private function opened up, make the edit identical in both branches.
+- Review the combined app, not each branch. Most of the worst findings were one feature assuming something another had changed.
+
+## History, trends and habits
+- Judge trends on week averages. Daily readings make noise look like change.
+- Apple Health stores nothing for a day with no exercise. It counts as zero only if other Watch readings show it was worn.
+- A new Health type needs a new permission request on phones that already have the app.
+- Count sessions only on days where something was logged, or a holiday reads as failure.
+- Let the model place facts by number and let code fill in the words. It can't invent a count it never writes.
+- Search distinct food names, not every meal.
+
+## Reminders
+- Put the due date in a notification's id: one per event, nothing else to store.
+- "No reminder arrived" in the simulator usually means permission was never given. Check Settings in the app first.
+- A stand-in reading (locked phone) must not cancel a real alert. Try it, wake, unlock, in that order.
+- Notification text is written ahead of time, so claim only what is certain then.
+
+## Private photos and sharing
+- A Face ID prompt makes the app inactive. Lock again on background, not on inactive, or it locks itself out.
+- Check the saved bytes, the backup flag and the temp folder, not just the code.
+- The simulator asks for the real passcode prompt, so viewing locked photos has to be tried on a phone.
+- iOS writes an Exif block into a PNG even when given none. "Save Image" needs `NSPhotoLibraryAddUsageDescription`.
+
+## Products and Tonal
+- Open Food Facts search needs every word to match and returns 400 on stray quotes or colons. Join words with OR, then keep results that share words.
+- Tonal resends are matched by title, so titles must be unique, and a failed title check must stop the send.
+- `LabeledContent` drops its value to a new line when the label runs long. Use an `HStack` in lists that must line up.

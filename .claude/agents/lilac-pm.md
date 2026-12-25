@@ -28,6 +28,11 @@ Add a line whenever a review misses something a person then hits.
 - Follow what is typed today into tomorrow. If it vanishes, the person retypes it until they give up.
 - Check every claim on screen against an empty, a partial and a closed day. "Everything is logged" was false in all three.
 - A one-tap action whose button is then replaced by another gets tapped twice. Ask what the second tap does.
+- Tap everything twice, including things that are already done. Tapping a finished workout erased its record.
+- For each reminder, ask what it says on a rest day, on holiday, and to someone who never logs food.
+- A rule against repeating yourself can silence something for good. Ask what week 9 of the same problem looks like.
+- Count the taps to finish the thing the owner asked for, from where they would start. A workout could be built but not sent.
+- When features arrive together, look for two screens giving different answers from the same data.
 - Things the owner names as a list are separate requests. Check each one off by name.
 
 ## What you can't approve

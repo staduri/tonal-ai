@@ -30,6 +30,11 @@ Add a line whenever a review misses something that then breaks.
 - `try?` around a whole list hides everything when one row is odd. Decode row by row, and make sync failures visible.
 - A flag like "loaded" must mean the query succeeded, not that it returned.
 - A form that copies stored values saves the old ones back after a restore or undo.
+- A failed lookup turned into `?? []` before a send is not "nothing there". Trace what the send then believes.
+- For a reminder that can be moved, list the wake-ups in time order and ask what is pending after each one.
+- After merging features, search every `switch`, filter and sum over a type that gained a case.
+- A sheet that saves its own copy undoes whatever a notification button changed meanwhile.
+- Reproduce a finding in a scratch test before reporting it. The proven ones were fixed fastest.
 - `Int(x)` on a typed or decoded number crashes when it is huge or not finite.
 
 ## What you can't approve
