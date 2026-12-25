@@ -7,10 +7,8 @@ struct ProgressTab: View {
     @State private var measuring: BodyMeasurement?
     @State private var adding = false
     @State private var range = 90
-    @State private var suggestion: AI.Review?
-    @State private var asking = false
-    @State private var problem: String?
     @State private var sharing: ShareSubject?
+    @State private var router = Router.shared
 
     private var weights: [BodyPoint] {
         let typed = store.measurements.compactMap { m in m.weightKg.map { BodyPoint(day: m.day, value: $0) } }
@@ -43,6 +41,7 @@ struct ProgressTab: View {
             .background(Color.canvas)
             .navigationTitle("Progress")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add measurements", systemImage: "plus") { adding = true } } }
+            .navigationDestination(item: $router.summary) { WeeklySummaryView(week: $0.week).id($0.id) }
             .sheet(isPresented: $adding) { MeasureSheet() }
             .sheet(item: $measuring) { MeasureSheet(existing: $0) }
             .sheet(item: $sharing) { ShareCardView(subject: $0) }
@@ -148,7 +147,7 @@ struct ProgressTab: View {
         }
     }
 
-    private var summary: WeekSummary { WeekSummary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }
+    private var summary: WeekSummary { WeeklyCheck.summary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }
 
     private var weekCard: some View {
         let s = summary
@@ -171,16 +170,16 @@ struct ProgressTab: View {
                     line("Days logged", "\(s.loggedDays) of \(s.elapsedDays)")
                     if let k = s.averageKcal, let p = s.averageProtein { line("Average on logged days", "\(kcal(k)), \(Int(p)) g protein") }
                     if s.extrasKcal > 0 { line("Extras", kcal(s.extrasKcal)) }
-                    if let r = suggestion {
-                        Divider()
-                        Text(r.headline).font(.headline)
-                        ForEach(r.wins, id: \.self) { Label($0, systemImage: "checkmark").font(.subheadline) }
-                        Text(r.change).font(.subheadline)
-                    } else if DeepSeekService.shared.isConnected, s.loggedDays > 0 {
-                        Button(asking ? "Thinking" : "Suggest one change") { suggest(s) }.disabled(asking)
-                        Text("Sends only the totals above to DeepSeek.").font(.footnote).foregroundStyle(Color.muted)
+                    Divider()
+                    Button { router.summary = .init(week: store.today.weekStart) } label: {
+                        HStack {
+                            Text("Weekly summary").foregroundStyle(Color.lavender)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44).contentShape(.rect)
                     }
-                    if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -188,15 +187,6 @@ struct ProgressTab: View {
 
     private func line(_ a: String, _ b: String) -> some View {
         HStack { Text(a); Spacer(); Text(b).foregroundStyle(Color.muted).monospacedDigit() }.accessibilityElement(children: .combine)
-    }
-
-    private func suggest(_ s: WeekSummary) {
-        asking = true
-        problem = nil
-        Task {
-            defer { asking = false }
-            do { suggestion = try await DeepSeekService.shared.ask(AI.reviewPrompt(s.facts(target: store.profile.target)), parse: AI.parseReview) } catch { problem = error.localizedDescription }
-        }
     }
 
     private var measurementsCard: some View {

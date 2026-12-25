@@ -40,12 +40,16 @@ public struct ReminderOptions: Codable, Hashable, Sendable {
     public var measureEvery = MeasureEvery.twoWeeks
     /// Set when the person changes the measuring plan, so the first reminder doesn't wait a whole interval.
     public var measureSince: DayKey?
+    /// The weekly summary. After planning at 17:00 and before the evening log.
+    public var summary = true
+    public var summaryWeekday = Weekday.sunday
+    public var summaryMinute = 20 * 60
     /// Keyed by `DataSource`, as text so a source this version doesn't know is kept.
     var quiet: [String: QuietRule] = [:]
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case activityLead, measure, measureWeekday, measureMinute, measureEvery, measureSince, quiet }
+    private enum CodingKeys: String, CodingKey { case activityLead, measure, measureWeekday, measureMinute, measureEvery, measureSince, summary, summaryWeekday, summaryMinute, quiet }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -56,6 +60,9 @@ public struct ReminderOptions: Codable, Hashable, Sendable {
         measureMinute = min(max(read(.measureMinute, Int.self) ?? measureMinute, 0), 1439)
         measureEvery = read(.measureEvery, MeasureEvery.self) ?? measureEvery
         measureSince = read(.measureSince, DayKey.self)
+        summary = read(.summary, Bool.self) ?? summary
+        summaryWeekday = read(.summaryWeekday, Weekday.self) ?? summaryWeekday
+        summaryMinute = min(max(read(.summaryMinute, Int.self) ?? summaryMinute, 0), 1439)
         quiet = read(.quiet, [String: QuietRule].self) ?? [:]
     }
 
@@ -107,6 +114,8 @@ public struct ReminderFacts: Hashable, Sendable {
     public var received: [DataSource: LastReceived]
     /// The latest weigh-in really came from the Hume app.
     public var fromHume: Bool
+    /// What the next weekly summary may say. Neutral when missing.
+    public var summary: SummaryNote?
 
     public init(lastMeasured: DayKey? = nil, received: [DataSource: LastReceived] = [:], fromHume: Bool = false) {
         self.lastMeasured = lastMeasured
@@ -141,6 +150,12 @@ extension ReminderPlanner {
                                  title: "Time to measure", body: "Grab the tape measure and add your measurements.", target: day.description))
         }
 
+        if s.options.summary {
+            // Its time has come: either it was shown, or it was moved a little and is still waiting.
+            leave.append("\(s.options.nextSummary(from: now, minute: minute).adding(-7))-summary")
+            if let r = summary(firm + daily.filter { $0.kind == .meal }, options: s.options, now: now, minute: minute, note: facts.summary) { firm.append(r) }
+        }
+
         for source in DataSource.allCases where s.options[source].on {
             if source == .tonal, !days.contains(where: { $0.activities.contains { $0.kind == .strength && $0.status != .skipped } }) { continue }
             switch facts.received[source] ?? .unknown {
@@ -167,8 +182,9 @@ extension ReminderPlanner {
         }
         let ahead = (firm + meals).filter { ($0.day, $0.minute) > (now, minute) }.sorted { ($0.day, $0.minute) < ($1.day, $1.minute) }
         // These are few and can be weeks away, so the nearer ones must not push them out.
-        let rare = ahead.filter { $0.kind == .measure || $0.kind == .stale }
-        let common = ahead.filter { $0.kind != .measure && $0.kind != .stale }.prefix(cap - rare.count)
+        let isRare = { (r: Reminder) in [.measure, .stale, .summary].contains(r.kind) }
+        let rare = ahead.filter(isRare)
+        let common = ahead.filter { !isRare($0) }.prefix(cap - rare.count)
         return ReminderPlan(reminders: (rare + common).sorted { ($0.day, $0.minute) < ($1.day, $1.minute) }, leave: leave)
     }
 
@@ -220,6 +236,8 @@ extension ReminderPlanner {
 
 public enum ReminderPlace: Hashable, Sendable {
     case today, planWeek, week, progress, settings, measure, meal(MealSlot), closeOut
+    /// The first day of the week to look back on.
+    case summary(DayKey?)
 
     public init(kind: String, target: String?) {
         switch Reminder.Kind(rawValue: kind) {
@@ -227,6 +245,7 @@ public enum ReminderPlace: Hashable, Sendable {
         case .planWeek: self = .planWeek
         case .closeOut: self = .closeOut
         case .measure: self = .measure
+        case .summary: self = .summary(target.flatMap { DayKey($0) })
         case .stale:
             switch target.flatMap(DataSource.init) {
             case .weighIn: self = .progress

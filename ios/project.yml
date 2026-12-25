@@ -44,6 +44,8 @@ targets:
         NSFaceIDUsageDescription: Lilac uses Face ID to keep your progress photos private.
         NSPhotoLibraryAddUsageDescription: Lilac adds a card to your photos only when you choose Save Image while sharing.
         LSApplicationCategoryType: public.app-category.healthcare-fitness
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.nuvenapp.lilac.weekly]
         CFBundleURLTypes:
           - CFBundleURLName: com.nuvenapp.lilac
             CFBundleURLSchemes: [lilac]

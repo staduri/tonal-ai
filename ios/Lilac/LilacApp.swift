@@ -15,6 +15,7 @@ struct LilacApp: App {
                 .tint(.lavender)
                 .onOpenURL { _ in Router.shared.tab = .today }
         }
+        .backgroundTask(.appRefresh(WeeklyRefresh.id)) { await AppStore.shared.weeklyRefresh() }
         .onChange(of: phase) { _, phase in
             switch phase {
             case .active:
@@ -55,6 +56,10 @@ final class Router {
     struct Request: Equatable { var place: ReminderPlace; var day: DayKey; var id = UUID() }
     var request: Request?
 
+    /// The week Progress should open the summary on.
+    struct SummaryRequest: Hashable { var week: DayKey; var id = UUID() }
+    var summary: SummaryRequest?
+
     func open(kind: String, target: String? = nil, day: DayKey = DayKey(.now)) {
         let place = ReminderPlace(kind: kind, target: target)
         request = nil
@@ -66,6 +71,9 @@ final class Router {
         case .week: tab = .week
         case .progress: tab = .progress
         case .today: tab = .today
+        case .summary(let week):
+            summary = SummaryRequest(week: week ?? day.weekStart)
+            tab = .progress
         case .measure, .settings, .meal, .closeOut:
             request = Request(place: place, day: day)
             tab = .today
