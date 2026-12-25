@@ -24,6 +24,7 @@ struct ProgressTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    HistoryLink()
                     Picker("Range", selection: $range) {
                         Text("3 months").tag(90); Text("1 year").tag(365); Text("All").tag(36_500)
                     }
