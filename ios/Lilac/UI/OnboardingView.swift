@@ -92,7 +92,11 @@ struct OnboardingView: View {
 
     private var reminders: some View {
         page("Reminders", "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.", next: "Turn on reminders", action: { finish(ask: true) }) {
-            Button("No reminders") { finish(ask: false) }
+            Button("No reminders") {
+                // They just said no, so Today doesn't bring it up. Settings still offers it.
+                UserDefaults.standard.set(true, forKey: "notifications.noticeHidden")
+                finish(ask: false)
+            }
         }
     }
 

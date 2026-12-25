@@ -45,15 +45,16 @@ final class HealthFreshness: @unchecked Sendable {
 
     /// Moves a "nothing received" reminder when something arrives, even with the app closed. iOS decides when.
     @MainActor
-    func observe(_ changed: @escaping @Sendable () async -> Void) {
+    func observe(_ changed: @escaping @Sendable (_ watch: Bool) async -> Void) {
         guard HKHealthStore.isHealthDataAvailable() else { return }
+        let watchTypes = Set(Self.watchTypes)
         for type in Self.bodyTypes + Self.watchTypes where observing.insert(type.identifier).inserted {
             store.execute(HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
                 guard error == nil else {
                     Task { @MainActor in self.observing.remove(type.identifier) }
                     return done()
                 }
-                Task { await changed(); done() }
+                Task { await changed(watchTypes.contains(type)); done() }
             })
             // HealthService already asked for weight and workouts, right away. Asking again would replace that.
             if type != HKQuantityType(.bodyMass), type != HKWorkoutType.workoutType() {

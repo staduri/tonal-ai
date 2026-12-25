@@ -207,6 +207,7 @@ private let after = DayKey(year: 2026, month: 3, day: 9)
         }
         var facts = ReminderFacts()
         facts.summary = note
+        facts.lastFood = now
         return ReminderPlanner.plan(days: days, schedule: s, now: now, minute: minute, facts: facts) { _ in false }
     }
     private func summaries(_ p: ReminderPlan) -> [Reminder] { p.reminders.filter { $0.kind == .summary } }

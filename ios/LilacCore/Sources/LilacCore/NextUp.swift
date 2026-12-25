@@ -150,7 +150,7 @@ public enum NextUpEngine {
 // MARK: - Reminders
 
 public struct Reminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut, measure, stale, summary }
+    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut, measure, stale, summary, pickUp, signIn }
     public var id: String
     public var kind: Kind
     public var day: DayKey
@@ -194,7 +194,7 @@ public enum ReminderPlanner {
                 out.append(Reminder(id: "\(d.day)-plan", kind: .planWeek, day: d.day, minute: 17 * 60,
                                     title: "Plan next week", body: "Check next week's workouts and meals.", target: d.day.adding(1).description))
             }
-            if s.remindCloseOut, needsLog(d) {
+            if s.remindCloseOut, needsLog(d, lastFood: facts.lastFood) {
                 out.append(Reminder(id: "\(d.day)-close", kind: .closeOut, day: d.day, minute: s.closeOut,
                                     title: "Log your day", body: logBody(d), target: d.day.description))
             }

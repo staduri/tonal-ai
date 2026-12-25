@@ -20,6 +20,12 @@ actor TonalService {
 
     nonisolated var isConnected: Bool { Keychain.get(.tonalRefresh) != nil }
 
+    /// The day Tonal ended the sign-in. Nil when connected or disconnected by hand.
+    private(set) static var signedOutOn: DayKey? {
+        get { UserDefaults.standard.string(forKey: "tonal.signedOutOn").flatMap { DayKey($0) } }
+        set { UserDefaults.standard.set(newValue?.description, forKey: "tonal.signedOutOn") }
+    }
+
     // MARK: Sign in
 
     /// The password is used for this one call and never stored.
@@ -33,10 +39,12 @@ actor TonalService {
         guard Keychain.set(.tonalRefresh, refresh) else { throw ServiceError.rejected("Couldn't save the Tonal sign-in to this iPhone's keychain.") }
         accept(t)
         (userID, sessionCache) = (nil, nil)
+        Self.signedOutOn = nil
     }
 
     func disconnect() {
         Keychain.set(.tonalRefresh, nil)
+        Self.signedOutOn = nil
         idToken = nil
         expires = .distantPast
         (userID, sessionCache) = (nil, nil)
@@ -83,6 +91,7 @@ actor TonalService {
             struct Problem: Decodable { var error: String? }
             if (try? JSONDecoder().decode(Problem.self, from: data))?.error == "invalid_grant" {
                 disconnect()
+                Self.signedOutOn = DayKey(.now)
                 throw ServiceError.signedOut("Tonal")
             }
             throw ServiceError.server("Tonal", code)

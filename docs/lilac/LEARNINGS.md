@@ -38,6 +38,7 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - This repo is public. Keep names, body numbers and goals out of docs, tests and sample data; `ios/import/` is ignored for that reason.
 - At accessibility text sizes a fixed-width column breaks words. Use `@ScaledMetric` for widths next to text, and check every tab once at `simctl ui <id> content_size accessibility-large`.
 - `log show` inside the simulator may not show an app's `NSLog`. Write to the app's tmp folder and read that instead.
+- To reset the test app, copy its data container aside first, then uninstall. That also resets notification permission.
 - Retest from an empty install after every change to defaults. Sample data hid an empty week that claimed seven rest days and offered "Looks good".
 - A widget needs `widgetURL`, or a tap reopens whatever tab was last used.
 - Trace the app as a person who uses half of it (meals only, or workouts only). "Looks good" was unreachable for a meals-only week because emptiness checked activities alone.
@@ -58,12 +59,17 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Count sessions only on days where something was logged, or a holiday reads as failure.
 - Let the model place facts by number and let code fill in the words. It can't invent a count it never writes.
 - Search distinct food names, not every meal.
+- To know how long a problem has lasted, replay from the first saved week. A fixed look-back forgets.
 
 ## Reminders
 - Put the due date in a notification's id: one per event, nothing else to store.
 - "No reminder arrived" in the simulator usually means permission was never given. Check Settings in the app first.
 - A stand-in reading (locked phone) must not cancel a real alert. Try it, wake, unlock, in that order.
 - Notification text is written ahead of time, so claim only what is certain then.
+
+- "Its time has passed" doesn't mean it was shown. Keep a record of what was really scheduled.
+- Plan a pause ahead of time. The app may never run on the day it should start.
+- Test the daily limit with every reminder type on at once. Five activities on a Sunday reached nine.
 
 ## Private photos and sharing
 - A Face ID prompt makes the app inactive. Lock again on background, not on inactive, or it locks itself out.
@@ -72,6 +78,9 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - iOS writes an Exif block into a PNG even when given none. "Save Image" needs `NSPhotoLibraryAddUsageDescription`.
 
 ## Products and Tonal
+- `try?` with `?? []` turns "couldn't check" into "nothing there". Before a write that can't be repeated, stop instead.
+- The Watch's copy of a session often arrives before Tonal's. Test matching in both orders.
+- A sheet that saves applies its edit to the stored record; it never writes back the copy it opened with.
 - Open Food Facts search needs every word to match and returns 400 on stray quotes or colons. Join words with OR, then keep results that share words.
 - Tonal resends are matched by title, so titles must be unique, and a failed title check must stop the send.
 - `LabeledContent` drops its value to a new line when the label runs long. Use an `HStack` in lists that must line up.

@@ -167,7 +167,7 @@ struct ProgressTab: View {
                     if let days = s.foodDaysText { line("Days with food logged", days) }
                     if let k = s.averageKcal, let p = s.averageProtein { line("Average on fully logged days", "\(kcal(k)), \(Int(p)) g protein") }
                     if s.extrasKcal > 0 { line("Extras", kcal(s.extrasKcal)) }
-                    Divider()
+                    if s.sessionsPlanned + s.cardioPlanned + s.walksPlanned + s.otherPlanned > 0 || s.hasFood { Divider() }
                     Button { router.summary = .init(week: store.today.weekStart) } label: {
                         HStack {
                             Text("Weekly summary").foregroundStyle(Color.lavender)
@@ -201,14 +201,14 @@ struct ProgressTab: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(m.day.date(minute: 720).formatted(date: .abbreviated, time: .omitted) + (m.dateEstimated ? " (about)" : ""))
-                                        Text(BodyMeasurement.fields.compactMap { f in m[keyPath: f.path].map { "\(f.name) \($0.formatted())" } }.prefix(3).joined(separator: ", "))
-                                            .font(.footnote).foregroundStyle(Color.muted)
+                                        let tape = BodyMeasurement.fields.compactMap { f in m[keyPath: f.path].map { "\(f.name) \($0.formatted())" } }.prefix(3)
+                                        if !tape.isEmpty { Text(tape.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted) }
                                         PhotoCountLine(measurement: m.id)
                                     }
                                     Spacer()
                                     if let w = m.weightKg { Text("\(w.formatted()) kg").foregroundStyle(Color.muted) }
                                 }
-                                .frame(minHeight: 52).contentShape(.rect)
+                                .padding(.vertical, 6).frame(minHeight: 52).contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             if m.id != shown.last?.id { Divider() }

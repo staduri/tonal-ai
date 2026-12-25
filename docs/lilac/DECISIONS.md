@@ -4,6 +4,11 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 
 | Date | Question | Decision | By |
 |---|---|---|---|
+| 2026-12-24 | What does an ignored day mean? | It had something to log and nothing was. Days the Watch or Tonal ticked off don't count, so workouts-only people aren't nudged | builder |
+| 2026-12-24 | More than six reminders in a day? | Meals give way first, then the evening log, then planning. Only a person's own activities can go past six | builder |
+| 2026-12-24 | A persistent weekly warning, counted from when? | Four weeks from the last warning. One that gets clearly worse warns at once and restarts the count | builder |
+| 2026-12-24 | Does "No reminders" in setup still show the notice on Today? | No. They just answered; Settings keeps the switch | main session |
+| 2026-12-24 | Tonal's titles can't be checked before a send? | Nothing new is sent, and each workout says why | lilac-engineer |
 | 2026-12-24 | Where does each view belong? | Progress is me against my goal, Trends is what changed, History is one day, the weekly summary opens from Progress. No sixth tab | lilac-pm |
 | 2026-12-24 | When is a change a trend? | Last 4 weeks against the 12 before (tape and VO2 max 8 against 24), past a minimum size and clear of normal ups and downs | builder |
 | 2026-12-24 | May a one-tap suggestion come from old habits? | Only if the latest entries agree; the app fills names and counts, the model only orders facts | builder |

@@ -65,14 +65,19 @@ private let sunday = DayKey(year: 2026, month: 3, day: 8)
         #expect(plan(days, s).reminders.map(\.body) == ["Still to log: Run."])
         days[0].activities[0].status = .done
         #expect(plan(days, s).reminders.isEmpty)
-        // Nothing planned and nothing logged still gets the nudge; an extra or a closed day doesn't.
-        #expect(plan(blank(monday, 1), s).reminders.map(\.body) == ["Add anything you ate or did today."])
+        // Nothing planned: only for someone who logged food lately. An extra or a closed day needs nothing.
+        var eats = ReminderFacts()
+        eats.lastFood = monday.adding(-7)
+        #expect(plan(blank(monday, 1), s, eats).reminders.map(\.body) == ["Add anything you ate or did today."])
+        eats.lastFood = monday.adding(-8)
+        #expect(plan(blank(monday, 1), s, eats).reminders.isEmpty && plan(blank(monday, 1), s).reminders.isEmpty)
+        eats.lastFood = monday
         days = blank(monday, 1)
         days[0].extras = [ExtraFood(name: "Chai", macros: .zero)]
-        #expect(plan(days, s).reminders.isEmpty)
+        #expect(plan(days, s, eats).reminders.isEmpty)
         days = blank(monday, 1)
         days[0].closed = true
-        #expect(plan(days, s).reminders.isEmpty)
+        #expect(plan(days, s, eats).reminders.isEmpty)
     }
 
     // MARK: Measurements
@@ -139,8 +144,10 @@ private let sunday = DayKey(year: 2026, month: 3, day: 8)
     }
 
     @Test func oneReminderPerSilence() throws {
-        let facts = ReminderFacts(received: [.weighIn: .on(monday.adding(-7))])
-        let early = try #require(plan(blank(), quietSchedule(), minute: 300, facts).reminders.first)
+        var facts = ReminderFacts(received: [.weighIn: .on(monday.adding(-7))])
+        let first = plan(blank(), quietSchedule(), minute: 300, facts)
+        let early = try #require(first.reminders.first)
+        facts.sent = first.sent
         // Once its time has come it is never added again, only left alone if it's still waiting.
         let after = plan(blank(), quietSchedule(), minute: early.minute, facts)
         #expect(after.reminders.isEmpty && after.leavesAlone(early.id))
@@ -185,7 +192,7 @@ private let sunday = DayKey(year: 2026, month: 3, day: 8)
         #expect(ReminderPlace(kind: "closeOut", target: nil) == .closeOut)
         #expect(ReminderPlace(kind: "planWeek", target: nil) == .planWeek)
         #expect(ReminderPlace(kind: "stale", target: "weighIn") == .progress)
-        #expect(ReminderPlace(kind: "stale", target: "watch") == .settings)
+        #expect(ReminderPlace(kind: "stale", target: "watch") == .sources)
         #expect(ReminderPlace(kind: "stale", target: "tonal") == .week)
         #expect(ReminderPlace(kind: "somethingNew", target: "x") == .today)
     }

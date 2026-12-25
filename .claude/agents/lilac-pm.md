@@ -31,6 +31,7 @@ Add a line whenever a review misses something a person then hits.
 - Tap everything twice, including things that are already done. Tapping a finished workout erased its record.
 - For each reminder, ask what it says on a rest day, on holiday, and to someone who never logs food.
 - A rule against repeating yourself can silence something for good. Ask what week 9 of the same problem looks like.
+- After someone says no in setup, check that the next screen doesn't ask again.
 - Count the taps to finish the thing the owner asked for, from where they would start. A workout could be built but not sent.
 - When features arrive together, look for two screens giving different answers from the same data.
 - Things the owner names as a list are separate requests. Check each one off by name.
