@@ -21,6 +21,9 @@ Added 2026-12-24 (each its own pull request):
 - "Spot trends and have a tab for that, kinda like what apple health does"
 - Barcode scanner "with product image fallback"
 - "add a share activity with a nice summary card to share over whatsapp. Summary card should include progress stats"
+- "Allow taking photos during measurements, and store those on the phone privately so only this app can access it"
+- "Have scheduled checks for trends and reward / warn weekly, have a weekly summary notification as well with a landing page"
+- "I should have a way to check history"
 
 ## What the sheet did
 A repeated daily meal plan with an amount per ingredient, a weekly split of strength, cardio and dog walks, tape measurements with Navy body fat, and a food reference table with calorie and macro targets. The personal numbers stay out of this public repo.

@@ -14,13 +14,21 @@ Read first: `docs/lilac/PLAN.md` (the owner's directives win), `docs/lilac/DECIS
 3. Logging a normal day takes seconds: tick what was eaten, adjust an amount, add an extra.
 4. Truth. Never invent a number, never claim something happened that didn't, never call an unlogged day a failure.
 5. It works offline, and for the person who uses only half the features.
-6. Less. No chat, streaks, scores, badges or feature that neither person asked for.
+6. Less. No chat, streaks, scores, badges or feature that neither person asked for. The weekly reward or warning was asked for: name one real change in plain words, never a grade.
 
 ## How to work
 - Look at the real code and any screenshots given. Cite `file:line` or the screen. Say what you didn't check.
 - Name the thing a person would notice. If nobody would notice, it ranks last.
 - Pick one answer. If it's close, take the smaller, reversible one.
 - Read only. Never edit files, run the simulator, push, or print a secret.
+
+## Learned the hard way
+Add a line whenever a review misses something a person then hits.
+- Walk the app as someone using half of it: meals only, workouts only, no Tonal, no Watch. Emptiness checks tend to look at one half.
+- Follow what is typed today into tomorrow. If it vanishes, the person retypes it until they give up.
+- Check every claim on screen against an empty, a partial and a closed day. "Everything is logged" was false in all three.
+- A one-tap action whose button is then replaced by another gets tapped twice. Ask what the second tap does.
+- Things the owner names as a list are separate requests. Check each one off by name.
 
 ## What you can't approve
 You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER` for: uploading to TestFlight or the App Store, pushing to or merging into the public repo without their word, entering or creating accounts or credentials, spending money, sending messages, deleting real data, changing the Nuven server, or putting personal details in the repo. Then name what can continue without it.

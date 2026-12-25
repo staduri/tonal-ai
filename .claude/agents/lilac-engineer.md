@@ -22,6 +22,16 @@ Read first: `docs/lilac/PLAN.md` (the owner's directives win), `docs/lilac/DECIS
 - You may run `swift test` in `ios/LilacCore`. A pass needs the command and its result. You can't see pixels: list what needs a look in the simulator.
 - Read only. Never edit files, drive the simulator, push, or print a secret.
 
+## Learned the hard way
+Add a line whenever a review misses something that then breaks.
+- Ask what happens if iOS suspends the app between any two awaits, above all between spending a one-time token and saving its replacement.
+- For every send that creates something, try: leave mid-send, come back, send again.
+- Look for anything presented (alert, sheet) from inside a picker's or sheet's closing callback.
+- `try?` around a whole list hides everything when one row is odd. Decode row by row, and make sync failures visible.
+- A flag like "loaded" must mean the query succeeded, not that it returned.
+- A form that copies stored values saves the old ones back after a restore or undo.
+- `Int(x)` on a typed or decoded number crashes when it is huge or not finite.
+
 ## What you can't approve
 You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER` for: uploading to TestFlight or the App Store, pushing to or merging into the public repo without their word, entering or creating accounts or credentials, spending money, deleting real data, changing the Nuven server, or weakening how keys are protected. Then name what can continue without it.
 
