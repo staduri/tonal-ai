@@ -377,6 +377,9 @@ struct HistoryDayView: View {
         .task(id: needsNumbers) {
             guard needsNumbers else { return }
             if healthAsked, let found = try? await HealthService.shared.workouts(from: day.date(), to: day.adding(1).date()) { workouts = found }
+            if saved?.activities.contains(where: { DayHistory.lacksNumbers($0) && $0.completion?.source == .tonal }) ?? false {
+                workouts += await TonalService.shared.recorded(from: day, through: day)
+            }
             hasRead = true
         }
     }

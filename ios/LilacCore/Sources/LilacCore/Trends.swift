@@ -284,7 +284,9 @@ public struct TrendInput: Equatable, Sendable {
             finding(.exercise, exerciseWithRestDays),
             finding(.vo2Max, readings.vo2Max),
         ]
-        out += ActivityKind.allCases.map { finding(.workout($0), weeklyMinutes($0)) }
+        // The Watch and Tonal can both record one session.
+        let sessions = WorkoutMatcher.groups(readings.workouts).compactMap(\.first)
+        out += ActivityKind.allCases.map { finding(.workout($0), weeklyMinutes($0, sessions)) }
         out += [
             finding(.calories, counted.map { BodyPoint(day: $0.day, value: $0.eaten.kcal) }),
             finding(.protein, counted.map { BodyPoint(day: $0.day, value: $0.eaten.protein) }),
@@ -316,12 +318,9 @@ public struct TrendInput: Equatable, Sendable {
     }
 
     /// Every day since the first recorded workout of this kind, times seven, so an average reads as minutes a week.
-    private func weeklyMinutes(_ kind: ActivityKind) -> [BodyPoint] {
+    private func weeklyMinutes(_ kind: ActivityKind, _ sessions: [RecordedWorkout]) -> [BodyPoint] {
         var minutes: [DayKey: Double] = [:]
-        // The Watch and Tonal can both record one session.
-        for lead in WorkoutMatcher.groups(readings.workouts.filter { $0.kind == kind }).compactMap(\.first) {
-            minutes[DayKey(lead.start), default: 0] += lead.minutes
-        }
+        for s in sessions where s.kind == kind { minutes[DayKey(s.start), default: 0] += s.minutes }
         guard let first = minutes.keys.min(), first <= today else { return [] }
         return (0...first.days(until: today)).map { let d = first.adding($0); return BodyPoint(day: d, value: (minutes[d] ?? 0) * 7) }
     }

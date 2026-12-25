@@ -29,11 +29,13 @@ struct ExerciseLine: View {
     }
 }
 
-/// Drafts every open Tonal session, shows them together, and sends them only on the user's tap.
+/// Drafts every open Tonal session, or just one, shows them, and sends them only on the user's tap.
 struct BuildWorkoutsView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var days: [DayKey]
+    /// Set to work on this activity alone.
+    var only: UUID?
 
     private struct Job: Identifiable {
         var day: DayKey
@@ -116,14 +118,13 @@ struct BuildWorkoutsView: View {
             WorkoutEditorView(edit: WorkoutEdit(name: job.activity.name ?? "", target: job.activity.target, minutes: job.activity.minutes, exercises: job.draft?.exercises ?? []),
                               day: job.day, isOnTonal: false) { edit in
                 guard let i = jobs.firstIndex(where: { $0.id == job.id }) else { return }
-                jobs[i].activity.workout = jobs[i].draft
-                guard jobs[i].activity.apply(edit) else { return }
-                (jobs[i].draft, jobs[i].problem) = (jobs[i].activity.workout, nil)
-                let changed = jobs[i].activity
+                // Only the edit goes in: the session may have been ticked off since this sheet opened.
                 store.edit(job.day) { d in
                     guard let at = d.activities.firstIndex(where: { $0.id == job.id }) else { return }
-                    d.activities[at] = changed
+                    d.activities[at].apply(edit, drafted: job.draft)
                 }
+                guard let saved = store.day(job.day).activities.first(where: { $0.id == job.id }), saved.workout?.custom == true else { return }
+                (jobs[i].activity, jobs[i].draft, jobs[i].problem) = (saved, saved.workout, nil)
             }
         }
     }
@@ -138,7 +139,7 @@ struct BuildWorkoutsView: View {
         }
         if jobs.isEmpty {
             jobs = days.flatMap { key in
-                store.day(key).activities.filter { $0.kind == .strength && $0.status == .planned && $0.workout?.tonalID == nil }
+                store.day(key).activities.filter { $0.kind == .strength && $0.workout?.tonalID == nil && (only == nil ? $0.status == .planned : $0.id == only) }
                     .map { Job(day: key, activity: $0, draft: $0.workout, light: key == store.today && store.shortSleep) }
             }
         }
@@ -193,15 +194,18 @@ struct BuildWorkoutsView: View {
         defer { (status, isSending) = (nil, false) }
         status = "Checking Tonal"
         // Two sessions can share a name and a day, and a resend is matched by title, so every new one gets its own.
-        var taken = (try? await TonalService.shared.recentTitles()) ?? []
-        taken.formUnion(jobs.flatMap { store.day($0.day).activities }.compactMap { $0.workout.flatMap { $0.tonalID != nil || $0.sending == true ? $0.title : nil } })
+        var taken: Set<String>?, unread: Error?
+        do { taken = try await TonalService.shared.recentTitles() } catch { unread = error }
+        taken?.formUnion(jobs.flatMap { store.day($0.day).activities }.compactMap { $0.workout.flatMap { $0.tonalID != nil || $0.sending == true ? $0.title : nil } })
         for i in jobs.indices where jobs[i].draft != nil && jobs[i].draft?.tonalID == nil {
             guard let draft = jobs[i].draft, !draft.exercises.isEmpty else { continue }
             status = "Sending \(jobs[i].activity.title)"
             let unclear = draft.sending == true
-            // A resend looks for the title it was first sent with.
-            let title = unclear ? draft.title : FreeName.pick("\(jobs[i].activity.title), \(jobs[i].day.brief)", taken: taken)
-            taken.insert(title)
+            guard let title = draft.sendTitle("\(jobs[i].activity.title), \(jobs[i].day.brief)", taken: taken) else {
+                jobs[i].problem = "Not sent. Lilac first has to see what's already on your Tonal. \(unread?.localizedDescription ?? "")"
+                continue
+            }
+            taken?.insert(title)
             jobs[i].draft?.title = title
             jobs[i].draft?.sending = true
             jobs[i].problem = nil

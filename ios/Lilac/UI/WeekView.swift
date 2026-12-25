@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WeekView: View {
     @ScaledMetric(relativeTo: .title3) private var dayWidth = 40.0
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppStore.self) private var store
     @State private var router = Router.shared
     @State private var start = DayKey(.now).weekStart
@@ -10,6 +11,7 @@ struct WeekView: View {
     @State private var building = false
     @State private var shopping = false
     @State private var library = false
+    @State private var sharing: ShareSubject?
 
     private var records: [DayRecord] { start.week.map(store.day) }
     private var toBuild: [DayRecord] {
@@ -32,6 +34,7 @@ struct WeekView: View {
                             Text("\(start.brief) to \(start.adding(6).brief)").font(.headline)
                             Text(reviewed ? "Planned" : isPast ? "Past week" : isEmpty ? "Nothing planned yet" : "Your usual week, not checked yet").font(.footnote).foregroundStyle(Color.muted)
                         }
+                        .multilineTextAlignment(.center)
                         Spacer()
                         Button { start = start.adding(7) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Next week")
                             .disabled(start > store.today.weekStart)
@@ -45,6 +48,9 @@ struct WeekView: View {
                         }
                     }
                     if !isPast { footer }
+                    if ShareStats.hasWeek(records, today: store.today) {
+                        Button("Share your week", systemImage: "square.and.arrow.up") { sharing = .week(start) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    }
                 }
                 .padding(.horizontal, Space.edge)
                 .padding(.bottom, 32)
@@ -56,6 +62,7 @@ struct WeekView: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Saved workouts", systemImage: "dumbbell") { library = true } }
                 ToolbarItem(placement: .topBarTrailing) { Button("Shopping list", systemImage: "cart") { shopping = true }.disabled(isPast) }
             }
+            .sheet(item: $sharing) { ShareCardView(subject: $0) }
             .sheet(isPresented: $library) { WorkoutLibraryView() }
             .sheet(isPresented: $shopping) { ShoppingListView(days: records.filter { $0.day >= store.today }) }
             .sheet(item: $editing) { EditDayView(day: $0) }
@@ -84,7 +91,7 @@ struct WeekView: View {
             Text("Tap a day to change its workouts or meals.").font(.footnote).foregroundStyle(Color.muted)
         } else if unbuilt > 0 {
             if TonalService.shared.isConnected {
-                Button("Build \(unbuilt) Tonal workout\(unbuilt == 1 ? "" : "s")") { building = true }.buttonStyle(SoftButton())
+                Button("Review and send \(unbuilt) workout\(unbuilt == 1 ? "" : "s")") { building = true }.buttonStyle(SoftButton())
             }
         }
     }
@@ -102,30 +109,44 @@ struct WeekView: View {
     }
 
     private func row(_ d: DayRecord) -> some View {
-        HStack(spacing: 14) {
-            VStack(spacing: 0) {
-                Text(d.day.weekday.short).font(.footnote).lineLimit(1).foregroundStyle(d.day == store.today ? Color.lavender : Color.muted)
-                Text("\(d.day.day)").font(.title3.weight(.semibold)).fontDesign(.rounded).foregroundStyle(d.day == store.today ? Color.lavender : Color.ink)
-            }
-            .fixedSize().frame(width: dayWidth)
-            VStack(alignment: .leading, spacing: 4) {
-                if d.activities.isEmpty { Text(isEmpty ? "Nothing planned" : "Rest day").foregroundStyle(Color.muted) }
-                ForEach(d.activities) { a in
-                    HStack(spacing: 6) {
-                        Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.footnote).frame(width: dayWidth / 2).foregroundStyle(Color.lavender)
-                        Text(a.title).strikethrough(a.status == .skipped)
-                        Text("\(a.minutes) min").font(.footnote).foregroundStyle(Color.muted)
-                        if a.workout?.tonalID != nil { Image(systemName: "checkmark.icloud").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("On Tonal") }
-                    }
+        // Next to the date, very large text would have to break inside words.
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
+        return HStack(spacing: 14) {
+            layout {
+                VStack(spacing: 0) {
+                    Text(d.day.weekday.short).font(.footnote).lineLimit(1).foregroundStyle(d.day == store.today ? Color.lavender : Color.muted)
+                    Text("\(d.day.day)").font(.title3.weight(.semibold)).fontDesign(.rounded).foregroundStyle(d.day == store.today ? Color.lavender : Color.ink)
                 }
-                let named = changedMeals(d)
-                if !named.isEmpty { Text(named.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted).lineLimit(1) }
+                .fixedSize().frame(width: textSize.isAccessibilitySize ? nil : dayWidth)
+                VStack(alignment: .leading, spacing: 4) {
+                    if d.activities.isEmpty { Text(isEmpty ? "Nothing planned" : "Rest day").foregroundStyle(Color.muted) }
+                    ForEach(d.activities) { a in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.footnote).frame(width: dayWidth / 2).foregroundStyle(Color.lavender)
+                            planned(a)
+                            if a.workout?.tonalID != nil { Image(systemName: "checkmark.icloud").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("On Tonal") }
+                        }
+                    }
+                    let named = changedMeals(d)
+                    if !named.isEmpty { Text(named.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted).lineLimit(1) }
+                }
             }
             Spacer()
             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted)
         }
         .padding(.vertical, 10)
         .contentShape(.rect)
+    }
+
+    /// The minutes follow the name like words in a sentence, so a long name wraps instead of being squeezed beside them.
+    @ViewBuilder private func planned(_ a: PlannedActivity) -> some View {
+        let name = Text(a.title).strikethrough(a.status == .skipped)
+        let minutes = Text("\(a.minutes)\u{00A0}min").font(.footnote).foregroundStyle(Color.muted)
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) { name; minutes }
+        } else {
+            Text("\(name)  \(minutes)")
+        }
     }
 }
 
@@ -134,6 +155,8 @@ struct EditDayView: View {
     @Environment(\.dismiss) private var dismiss
     var day: DayKey
     @State private var editing: PlannedActivity?
+    @State private var sending: PlannedActivity?
+    @State private var connecting = false
 
     private var record: DayRecord { store.day(day) }
 
@@ -152,6 +175,8 @@ struct EditDayView: View {
                         store.edit(day) { $0.remove(activity: a.id) }
                     } editWorkout: {
                         editing = a
+                    } send: {
+                        if TonalService.shared.isConnected { sending = a } else { connecting = true }
                     }
                 }
                 Section {
@@ -194,6 +219,8 @@ struct EditDayView: View {
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle(day.long).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $sending) { BuildWorkoutsView(days: [day], only: $0.id) }
+            .sheet(isPresented: $connecting) { SignInSheet(service: .tonal) }
             .sheet(item: $editing) { a in
                 WorkoutEditorView(edit: WorkoutEdit(name: a.name ?? "", target: a.target, minutes: a.minutes, exercises: a.workout?.exercises ?? []),
                                   day: day, isOnTonal: a.isOnTonal) { edit in
@@ -231,14 +258,35 @@ private struct ActivityEditor: View {
     var remove: () -> Void
     @State private var sharing: ShareSubject?
     var editWorkout: () -> Void
+    var send: () -> Void
+    @State private var choosing: SavedWorkout?
+    @State private var goingBack = false
 
     private var isUnsettled: Bool { activity.isUnsettled }
     private var isHandMade: Bool { activity.workout?.custom == true }
     private var canPrepare: Bool { activity.kind == .strength && activity.status == .planned && day >= DayKey(.now) && !isUnsettled }
 
+    /// Nil when there is nothing to send. Without a Tonal, only a workout that exists is worth connecting for.
+    private var sendTitle: String? {
+        _ = store.connectionsVersion
+        guard activity.kind == .strength, activity.workout?.tonalID == nil, canPrepare || isUnsettled else { return nil }
+        guard TonalService.shared.isConnected else { return activity.workout == nil ? nil : "Connect Tonal to send this" }
+        return isUnsettled ? "Send to Tonal again" : activity.workout == nil ? "Draft and send to Tonal" : "Send to Tonal"
+    }
+
+    private var lost: String {
+        "The workout you made is taken off this day." + (activity.isOnTonal ? " The copy on your Tonal stays there." : "")
+    }
+
+    private func use(_ w: SavedWorkout) {
+        var a = activity
+        a.apply(WorkoutEdit(w))
+        change(a)
+    }
+
     var body: some View {
         Section {
-            if isUnsettled { Text("Tonal never confirmed this workout. Send it again from the week before changing it.").font(.footnote).foregroundStyle(Color.muted) }
+            if isUnsettled { Text("Tonal never confirmed this workout. Send it again before changing it.").font(.footnote).foregroundStyle(Color.muted) }
             if activity.kind == .strength {
                 if isHandMade {
                     LabeledContent("Workout", value: activity.title)
@@ -279,22 +327,26 @@ private struct ActivityEditor: View {
                 if !store.savedWorkouts.isEmpty {
                     Menu {
                         ForEach(store.savedWorkouts) { w in
-                            Button(w.name) {
-                                var a = activity
-                                a.apply(WorkoutEdit(w))
-                                change(a)
-                            }
+                            Button(w.name) { if isHandMade { choosing = w } else { use(w) } }
                         }
                     } label: { Text("Use a saved workout").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+                        .confirmationDialog("Replace \(activity.title)?", isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
+                                            titleVisibility: .visible, presenting: choosing) { w in
+                            Button("Use \(w.name)", role: .destructive) { use(w) }
+                        } message: { _ in Text(lost) }
                 }
                 if isHandMade {
-                    Button("Go back to an automatic workout") {
-                        var a = activity
-                        (a.workout, a.name) = (nil, nil)
-                        change(a)
-                    }
+                    Button("Go back to an automatic workout") { goingBack = true }
+                        .confirmationDialog("Remove \(activity.title)?", isPresented: $goingBack, titleVisibility: .visible) {
+                            Button("Use an automatic workout", role: .destructive) {
+                                var a = activity
+                                (a.workout, a.name) = (nil, nil)
+                                change(a)
+                            }
+                        } message: { Text(lost) }
                 }
             }
+            if let sendTitle { Button(sendTitle, action: send) }
             HStack {
                 Menu("Move to") {
                     ForEach(day.week.filter { $0 != day && ($0 >= DayKey(.now) || day < DayKey(.now)) }) { d in Button(d.long) { move(d) } }
