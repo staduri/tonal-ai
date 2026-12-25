@@ -7,32 +7,94 @@ struct SignInSheet: View {
     enum Service: String, Identifiable { case tonal = "Tonal", nuven = "Nuven"; var id: String { rawValue } }
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var webSession
     var service: Service
     @State private var email = ""
     @State private var password = ""
     @State private var busy = false
     @State private var problem: String?
+    /// Signed in to Google, not yet sent to Nuven.
+    @State private var google: GoogleOAuth.Account?
+    @State private var googleTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Password", text: $password).textContentType(.password)
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let problem { Text(problem).foregroundStyle(Color.rose) }
-                        Text(service == .tonal
-                             ? "Your password goes straight to Tonal and isn't saved. Tonal has no official way for other apps to connect, so this can break if Tonal changes something."
-                             : "This works for Nuven accounts with a password. If you use Apple or Google to sign in to Nuven, it can't connect yet. Your password goes straight to Nuven and isn't saved, and you'll sign in again every 30 days.")
-                    }
+                if let google {
+                    GoogleConfirmSection(email: google.email, busy: busy, problem: problem, connect: { connect(google) }, another: chooseGoogle)
+                } else {
+                    if service == .nuven, GoogleSignIn.isAvailable { googleSection }
+                    passwordSection
+                    Button { connect() } label: { BusyLabel(text: busy ? "Connecting" : "Connect", busy: busy) }
+                        .disabled(email.isEmpty || password.isEmpty || busy)
                 }
-                Button { connect() } label: { HStack { Text(busy ? "Connecting" : "Connect"); if busy { Spacer(); ProgressView() } } }
-                    .disabled(email.isEmpty || password.isEmpty || busy)
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle("Connect \(service.rawValue)").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { googleTask?.cancel(); dismiss() } } }
+        }
+        .interactiveDismissDisabled(busy)
+    }
+
+    private var googleSection: some View {
+        Section {
+            Button("Continue with Google", action: chooseGoogle).buttonStyle(FilledButton()).disabled(busy)
+                .listRowInsets(.init()).listRowBackground(Color.clear)
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if let problem { Text(problem).foregroundStyle(Color.rose) }
+                Text("Use the Google account you already use with Nuven. A different one creates a new Nuven account.")
+            }
+        }
+    }
+
+    private var passwordSection: some View {
+        Section {
+            TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            SecureField("Password", text: $password).textContentType(.password)
+        } header: {
+            if service == .nuven, GoogleSignIn.isAvailable { Text("Or with a password") }
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if let problem, service == .tonal || !GoogleSignIn.isAvailable { Text(problem).foregroundStyle(Color.rose) }
+                Text(note)
+            }
+        }
+    }
+
+    private var note: String {
+        guard service == .nuven else {
+            return "Your password goes straight to Tonal and isn't saved. Tonal has no official way for other apps to connect, so this can break if Tonal changes something."
+        }
+        return "This works for Nuven accounts with a password. If you use \(GoogleSignIn.isAvailable ? "Apple" : "Apple or Google") to sign in to Nuven, it can't connect yet. Your password goes straight to Nuven and isn't saved, and you'll sign in again every 30 days."
+    }
+
+    private func chooseGoogle() {
+        run {
+            guard let account = try await GoogleSignIn.account(using: webSession) else { return }
+            try Task.checkCancellation()
+            google = account
+        }
+    }
+
+    private func connect(_ account: GoogleOAuth.Account) {
+        run {
+            guard try await NuvenService.shared.connect(google: account) else {
+                google = nil
+                problem = "Nuven had no account for \(account.email), so it made a new, empty one. Lilac didn't connect to it. Choose the Google account you already use with Nuven."
+                return
+            }
+            store.connectionsChanged()
+            dismiss()
+        }
+    }
+
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        (busy, problem) = (true, nil)
+        googleTask = Task {
+            defer { busy = false }
+            do { try await work() } catch is CancellationError {} catch { problem = error.localizedDescription }
         }
     }
 
@@ -55,8 +117,40 @@ struct SignInSheet: View {
     }
 }
 
+private struct BusyLabel: View {
+    var text: String
+    var busy: Bool
+    var body: some View {
+        HStack { Text(text); if busy { Spacer(); ProgressView() } }
+    }
+}
+
+/// Nuven makes an account for any address it doesn't know, so the person checks it first.
+private struct GoogleConfirmSection: View {
+    var email: String
+    var busy: Bool
+    var problem: String?
+    var connect: () -> Void
+    var another: () -> Void
+
+    var body: some View {
+        Section {
+            Text(email).font(.headline).textSelection(.enabled)
+            Button(action: connect) { BusyLabel(text: busy ? "Connecting" : "Connect this account", busy: busy) }.disabled(busy)
+            Button("Choose a different account", action: another).disabled(busy)
+        } header: { Text("Is this the account you use with Nuven?") } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if let problem { Text(problem).foregroundStyle(Color.rose) }
+                Text("If Nuven doesn't know this address, it creates a new account and sends it a welcome email. You'll sign in again every 30 days.")
+            }
+        }
+    }
+}
+
 /// Apple Health, Tonal and Nuven rows, shared by onboarding and Settings.
 struct ConnectionRows: View {
+    /// Setup has its own Apple Health step.
+    var showsHealth = true
     @Environment(AppStore.self) private var store
     @AppStorage("health.asked") private var healthAsked = false
     @State private var signIn: SignInSheet.Service?
@@ -64,14 +158,14 @@ struct ConnectionRows: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        row("Apple Health", "Weight from your Hume scale, sleep, steps and Watch workouts", "heart.fill", healthAsked ? "Set up" : nil) {
-            Task {
-                do {
-                    try await HealthService.shared.connect()
-                    healthAsked = true
-                    AppDelegate.watchHealth()
-                    await store.refresh()
-                } catch { problem = error.localizedDescription }
+        if showsHealth {
+            row("Apple Health", "Weight from your Hume scale, sleep, steps and Watch workouts", "heart.fill", healthAsked ? "Set up" : nil) {
+                Task {
+                    do {
+                        try await HealthService.shared.setUp()
+                        await store.refresh()
+                    } catch { problem = error.localizedDescription }
+                }
             }
         }
         row("Tonal", "Build workouts and see finished sessions", "dumbbell.fill", TonalService.shared.isConnected ? "Connected" : nil, disconnect: {

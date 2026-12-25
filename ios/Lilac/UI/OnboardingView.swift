@@ -2,42 +2,181 @@ import AuthenticationServices
 import LilacCore
 import SwiftUI
 
+/// Setup. Everything typed or read stays in `draft` until the last step.
 struct OnboardingView: View {
+    private enum Step: Int, CaseIterable { case welcome, health, about, activity, goal, targets, connections, reminders }
+
     @Environment(AppStore.self) private var store
-    @State private var step = 0
-    @State private var profile = Profile(heightCm: 0, kcalTarget: 0)
-    @State private var problem: String?
+    @State private var step = Step.welcome
+    @State private var draft = TargetDraft()
+    @State private var health: HealthService.About?
+    /// The numbers Lilac filled in, to tell them from typed ones.
+    @State private var filled: TargetNumbers?
+    @State private var setsOwn = false
+    @State private var finishing = false
+
+    private var suggestion: TargetSuggestion? { draft.suggestion(averages: health?.averages, thisYear: store.today.year) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if step > 0 {
-                HStack {
-                    Button { withAnimation { step -= 1 } } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
-                    ProgressView(value: Double(step), total: 4).accessibilityLabel("Step \(step) of 4")
-                    Color.clear.frame(width: 44, height: 44)
-                }
-                .padding(.horizontal, 8)
-            }
+            if step != .welcome { SetupProgress(step: step.rawValue, total: Step.allCases.count - 1) { move(-1) } }
             switch step {
-            case 0: welcome
-            case 1: about
-            case 2: connections
-            case 3: backup
-            default: reminders
+            case .welcome: WelcomeStep(name: $draft.name) { move(1) }
+            case .health:
+                HealthStep(connected: health != nil, found: fill) { move(1) }
+            case .about:
+                SetupPage(title: "About you", detail: "Height and sex are needed for the body fat formula. Weight and birth year are only for suggesting your targets.",
+                          enabled: aboutIsReady, action: { move(1) }) {
+                    AboutSection(draft: $draft, health: health, thisYear: store.today.year)
+                }
+            case .activity:
+                SetupPage(title: "How active are you?", detail: activityDetail, next: draft.activity == nil ? "Skip" : "Continue", action: { move(1) }) {
+                    Section {
+                        ForEach(ActivityLevel.allCases, id: \.self) { level in
+                            ChoiceRow(title: level.title, detail: level.detail, on: draft.activity == level) { draft.activity = level }
+                        }
+                    }
+                }
+            case .goal:
+                SetupPage(title: "Your goal", detail: "You can change this whenever you like.", next: draft.goal == nil ? "Skip" : "Continue", enabled: draft.goalProblem == nil, action: { move(1) }) {
+                    GoalSections(draft: $draft)
+                }
+            case .targets:
+                SetupPage(title: "Your targets", detail: targetsDetail, enabled: draft.numbers.isValid, action: { move(1) }) {
+                    DailyTargetRows(numbers: $draft.numbers, sex: draft.sex, suggestion: setsOwn ? nil : suggestion)
+                    if suggestion != nil { suggestionSection }
+                }
+                .onAppear(perform: suggest)
+            case .connections:
+                SetupPage(title: "Tonal and Nuven", detail: "Skip either one and add it later in Settings.", action: { move(1) }) {
+                    Section { ConnectionRows(showsHealth: false) }
+                }
+            case .reminders:
+                SetupPage(title: "Reminders", detail: "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.",
+                          next: "Turn on reminders", enabled: !finishing, action: { finish(ask: true) }) {
+                    Section {
+                        Button("No reminders") {
+                            // They just said no, so Today doesn't bring it up. Settings still offers it.
+                            UserDefaults.standard.set(true, forKey: "notifications.noticeHidden")
+                            finish(ask: false)
+                        }
+                        .disabled(finishing)
+                    } footer: { Text("Lilac backs up weekly. Change this in Settings.") }
+                }
             }
         }
         .background(Color.canvas)
     }
 
-    private func page<C: View>(_ title: String, _ detail: String, next: String = "Continue", enabled: Bool = true, action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
-        Form {
-            Section { content() } header: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.title.weight(.bold)).fontDesign(.rounded).foregroundStyle(Color.ink)
-                    Text(detail).font(.body).foregroundStyle(Color.muted)
+    private func move(_ by: Int) { withAnimation { step = Step(rawValue: step.rawValue + by) ?? step } }
+
+    // MARK: About, activity and goal
+
+    /// Fills blanks only, so going back never undoes something typed.
+    private func fill(_ found: HealthService.About) {
+        health = found
+        if draft.heightCm == nil { draft.heightCm = found.heightCm }
+        if draft.weightKg == nil { draft.weightKg = found.weight?.value }
+        if draft.birthYear == nil { draft.birthYear = found.birthYear }
+        if draft.sex == nil { draft.sex = found.sex }
+        if draft.activity == nil { draft.activity = found.averages.level }
+    }
+
+    private var aboutIsReady: Bool { draft.heightCm != nil && draft.sex != nil && draft.problem(thisYear: store.today.year) == nil }
+
+    private var activityDetail: String {
+        guard let a = health?.averages else { return "Pick what sounds like a normal week." }
+        let parts = [a.steps.map { "\(Int(($0 / 100).rounded() * 100).formatted()) steps" }, a.exerciseMinutes.map { "\(Int($0.rounded())) exercise minutes" }].compactMap { $0 }
+        guard !parts.isEmpty else { return "There isn't a full week in Apple Health to go by. Pick what sounds like a normal week." }
+        return "Your last 30 days in Apple Health: about \(parts.formatted(.list(type: .and))) a day."
+    }
+
+    // MARK: Targets
+
+    private var targetsDetail: String {
+        if suggestion != nil { return setsOwn ? "Type the numbers you want to use." : "Lilac's suggestion. Change any number." }
+        let gaps = draft.missing(thisYear: store.today.year).map(\.rawValue).formatted(.list(type: .and))
+        return "Type your own. For a suggestion, go back and add your \(gaps)."
+    }
+
+    private var suggestionSection: some View {
+        Section {
+            if setsOwn || draft.numbers != suggestion?.numbers {
+                Button("Use Lilac's suggestion") {
+                    setsOwn = false
+                    use(suggestion?.numbers)
                 }
-                .textCase(nil).padding(.bottom, 12).listRowInsets(.init())
             }
+            if !setsOwn {
+                Button("Set my own") {
+                    setsOwn = true
+                    draft.numbers = TargetNumbers()
+                }
+            }
+        } footer: { EstimateNote() }
+    }
+
+    /// Follows the answers until the person types a number of their own.
+    private func suggest() {
+        guard !setsOwn, draft.numbers == filled ?? TargetNumbers() else { return }
+        use(suggestion?.numbers)
+    }
+
+    private func use(_ numbers: TargetNumbers?) {
+        filled = numbers
+        draft.numbers = numbers ?? TargetNumbers()
+    }
+
+    private func finish(ask: Bool) {
+        guard !finishing else { return }
+        finishing = true
+        var p = Profile(heightCm: 0, kcalTarget: 0)
+        draft.apply(to: &p, from: TargetDraft(), thisYear: store.today.year)
+        store.setProfile(p)
+        // A weight from Apple Health is never saved, only one typed here.
+        if draft.weightKg != health?.weight?.value { store.addWeight(draft.weightKg) }
+        Task {
+            if ask { _ = await Notifier.shared.askPermission() }
+            store.finishOnboarding()
+            finishing = false
+        }
+    }
+}
+
+// MARK: - Page parts
+
+private struct SetupProgress: View {
+    var step: Int
+    var total: Int
+    var back: () -> Void
+    var body: some View {
+        HStack {
+            Button(action: back) { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
+            ProgressView(value: Double(step), total: Double(total)).accessibilityLabel("Step \(step) of \(total)")
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.horizontal, 8)
+    }
+}
+
+private struct SetupPage<Content: View>: View {
+    var title: String
+    var detail: String
+    var next = "Continue"
+    var enabled = true
+    var action: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.title.weight(.bold)).fontDesign(.rounded).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+                    Text(detail).foregroundStyle(Color.muted)
+                }
+                .listRowInsets(.init()).listRowBackground(Color.clear)
+            }
+            content
         }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -45,10 +184,38 @@ struct OnboardingView: View {
             Button(next, action: action).buttonStyle(FilledButton()).disabled(!enabled).padding(Space.edge).background(Color.canvas)
         }
     }
+}
 
-    private func go() { withAnimation { step += 1 } }
+private struct ChoiceRow: View {
+    var title: String
+    var detail: String?
+    var on: Bool
+    var pick: () -> Void
+    var body: some View {
+        Button(action: pick) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.ink)
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                }
+                Spacer(minLength: 0)
+                CheckMark(on: on).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: on)
+    }
+}
 
-    private var welcome: some View {
+private struct WelcomeStep: View {
+    @Binding var name: String
+    var next: () -> Void
+    @State private var problem: String?
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
             Image("Mark").resizable().scaledToFit().frame(width: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
@@ -60,51 +227,123 @@ struct OnboardingView: View {
                 case .success(let auth):
                     if let c = auth.credential as? ASAuthorizationAppleIDCredential {
                         Keychain.set(.appleUser, c.user)
-                        if let name = c.fullName?.givenName { profile.name = name }
+                        if let given = c.fullName?.givenName { name = given }
                     }
-                    go()
+                    next()
                 case .failure(let e as ASAuthorizationError) where e.code == .canceled: break
                 case .failure: problem = "Apple sign-in isn't available right now. You can carry on without it."
                 }
             }
             .signInWithAppleButtonStyle(.black).frame(height: 50).clipShape(.rect(cornerRadius: 14))
-            Button("Continue without it", action: go).buttonStyle(SoftButton()).frame(maxWidth: .infinity)
+            Button("Continue without it", action: next).buttonStyle(SoftButton()).frame(maxWidth: .infinity)
             RestoreButton(title: "I have a Lilac backup").frame(maxWidth: .infinity, minHeight: 44)
             Text(problem ?? "Your log stays on this iPhone. Signing in only fills in your name.").font(.footnote).foregroundStyle(problem == nil ? Color.muted : Color.rose)
         }
         .padding(24)
     }
+}
 
-    private var about: some View {
-        page("About you", "For your targets and the body fat formula. Height and calories are needed.", enabled: (90...250).contains(profile.heightCm) && (1000...6000).contains(profile.kcalTarget), action: go) {
-            ProfileFields(profile: $profile)
-        }
-    }
+private struct HealthStep: View {
+    @Environment(AppStore.self) private var store
+    var connected: Bool
+    var found: (HealthService.About) -> Void
+    var next: () -> Void
+    @State private var busy = false
+    @State private var problem: String?
 
-    private var connections: some View {
-        page("Connect", "Skip any of these and add them later in Settings.", action: go) { ConnectionRows() }
-    }
-
-    private var backup: some View {
-        page("Backup", "Pick a folder in Files. Lilac saves an encrypted copy there when you leave the app.",
-             next: BackupService.shared.isOn ? "Continue" : "Not now", action: go) { BackupRows() }
-    }
-
-    private var reminders: some View {
-        page("Reminders", "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.", next: "Turn on reminders", action: { finish(ask: true) }) {
-            Button("No reminders") {
-                // They just said no, so Today doesn't bring it up. Settings still offers it.
-                UserDefaults.standard.set(true, forKey: "notifications.noticeHidden")
-                finish(ask: false)
+    var body: some View {
+        SetupPage(title: "Start with what your iPhone already knows",
+                  detail: "Lilac can fill in your height, weight, birth year and sex from Apple Health, and see how active you are.",
+                  next: connected ? "Continue" : busy ? "Reading Apple Health" : "Connect Apple Health", enabled: !busy && (connected || HealthService.shared.isAvailable), action: connected ? next : connect) {
+            Section {
+                if !connected { Button("Type it in instead", action: next).disabled(busy) }
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let problem { Text(problem).foregroundStyle(Color.rose) }
+                    if !HealthService.shared.isAvailable { Text("Apple Health isn't available on this device.") }
+                    Text("Lilac only reads from Apple Health. Height, birth year and sex are saved once you confirm them. Your weight and activity readings aren't saved or sent anywhere.")
+                }
             }
         }
     }
 
-    private func finish(ask: Bool) {
-        store.setProfile(profile)
+    private func connect() {
+        (busy, problem) = (true, nil)
         Task {
-            if ask { _ = await Notifier.shared.askPermission() }
-            store.finishOnboarding()
+            defer { busy = false }
+            do {
+                try await HealthService.shared.setUp()
+                found(await HealthService.shared.about(today: store.today))
+                next()
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+private struct AboutSection: View {
+    @Binding var draft: TargetDraft
+    var health: HealthService.About?
+    var thisYear: Int
+
+    var body: some View {
+        Section {
+            TextField("Name", text: $draft.name).textContentType(.givenName)
+            field(source(draft.heightCm, health?.heightCm)) { OptionalNumber(title: "Height", unit: "cm", value: $draft.heightCm) }
+            field(weightSource) { OptionalNumber(title: "Weight", unit: "kg", value: $draft.weightKg) }
+            field(source(draft.birthYear, health?.birthYear)) { BirthYearRow(year: $draft.birthYear) }
+            field(source(draft.sex, health?.sex)) { SexPicker(sex: $draft.sex) }
+        } footer: {
+            if let bad = draft.problem(thisYear: thisYear) { Text(bad).foregroundStyle(Color.rose) }
+        }
+    }
+
+    private func field<C: View>(_ source: String?, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            content()
+            if let source { Text(source).font(.footnote).foregroundStyle(Color.muted) }
+        }
+    }
+
+    /// iOS never says whether reading was allowed, so an empty answer is only ever "Nothing found".
+    private func source<T: Equatable>(_ value: T?, _ read: T?) -> String? {
+        guard health != nil else { return nil }
+        guard let read else { return value == nil ? "Nothing found in Apple Health" : nil }
+        return value == read ? "From Apple Health" : nil
+    }
+
+    private var weightSource: String? {
+        let text = source(draft.weightKg, health?.weight?.value)
+        guard text == "From Apple Health", let day = health?.weight?.day else { return text }
+        return "From Apple Health, \(day.date(minute: 720).formatted(date: .abbreviated, time: .omitted))"
+    }
+}
+
+private struct GoalSections: View {
+    @Binding var draft: TargetDraft
+
+    var body: some View {
+        Section {
+            ForEach(GoalKind.allCases, id: \.self) { goal in
+                ChoiceRow(title: goal.title, on: draft.goal == goal) {
+                    draft.goal = goal
+                    // Hidden for this goal, so it mustn't be saved unseen.
+                    if goal == .keep { draft.goalWeightKg = nil }
+                }
+            }
+        }
+        if let goal = draft.goal, goal != .keep {
+            Section { OptionalNumber(title: "Goal weight", unit: "kg", value: $draft.goalWeightKg) } footer: {
+                if let bad = draft.goalProblem { Text(bad).foregroundStyle(Color.rose) }
+                else if goal == .gain { Text("Lilac suggests a slow gain, about a quarter of a percent of your weight a week.") }
+                else { Text("You can leave this empty.") }
+            }
+        }
+        if draft.goal == .lose {
+            Section("Pace") {
+                ForEach(Pace.allCases, id: \.self) { pace in
+                    ChoiceRow(title: pace.title(for: draft.weightKg), on: draft.pace == pace) { draft.pace = pace }
+                }
+            }
         }
     }
 }
