@@ -20,6 +20,8 @@ final class AppStore {
     private(set) var health = HealthService.Snapshot()
     private var healthLoaded = false
     private(set) var readiness: [String: Int] = [:]
+    var sources = SourceStatus()
+    @ObservationIgnored var sourceCheck = 0
     private(set) var now = Date.now
     private var later: [String: Set<String>] = [:]
 
@@ -111,7 +113,7 @@ final class AppStore {
         }
         WidgetSnapshot(days: contexts).save()
         WidgetCenter.shared.reloadAllTimelines()
-        await Notifier.shared.rebuild(days: (0..<7).map { day(today.adding($0)) }, schedule: schedule, today: today, minute: minute, plannedWeeks: plannedWeeks)
+        await rebuildReminders()
     }
 
     // MARK: Days
@@ -149,7 +151,6 @@ final class AppStore {
 
     func context(for key: DayKey) -> NextUpContext {
         let lastWeight = [health.weight.last?.day, measurements.first { $0.weightKg != nil }?.day].compactMap { $0 }.max()
-        let lastTape = measurements.first { $0.neck != nil || $0.stomach != nil }?.day
         // The widget keeps this on disk, so it gets no Health numbers, only whether a weigh-in is recent.
         let recent = lastWeight.map { $0.days(until: key) < 7 } ?? false
         return NextUpContext(today: day(key).withoutHealthData(), schedule: schedule, lastWeighIn: recent ? key : nil, lastMeasured: lastTape,
@@ -236,7 +237,10 @@ final class AppStore {
         Task { await refresh() }
     }
 
-    func connectionsChanged() { connectionsVersion += 1 }
+    func connectionsChanged() {
+        sources.tonalConnection(TonalService.shared.isConnected)
+        connectionsVersion += 1
+    }
 
     // MARK: Refresh
 
@@ -253,9 +257,14 @@ final class AppStore {
         let from = today.weekStart.adding(-7)
         health = await HealthService.shared.snapshot(from: from, today: today, keeping: health)
         healthLoaded = health.answered
+        await readSources()
         var recorded = health.workouts
         if TonalService.shared.isConnected {
-            if let sessions = try? await TonalService.shared.sessions() { recorded += sessions.filter { DayKey($0.start) >= from } }
+            do {
+                let sessions = try await TonalService.shared.sessions()
+                recorded += sessions.filter { DayKey($0.start) >= from }
+                sources.tonalAnswered(sessions)
+            } catch { sources.tonalFailed(error) }
             if let r = try? await TonalService.shared.readiness() { readiness = r }
             if !TonalService.shared.isConnected { connectionsChanged() }
         }

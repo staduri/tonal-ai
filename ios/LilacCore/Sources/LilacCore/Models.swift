@@ -512,6 +512,8 @@ public struct Schedule: Codable, Hashable, Sendable {
     public var remindActivities: Bool
     public var remindWeekly: Bool
     public var remindCloseOut: Bool
+    /// Later additions. Optional: older data lacks it. Read it through `options`.
+    var more: ReminderOptions?
 
     public init(breakfast: Int = 8 * 60, lunch: Int = 12 * 60 + 30, snack: Int = 16 * 60, dinner: Int = 19 * 60,
                 strength: Int = 6 * 60 + 45, cardio: Int = 9 * 60, walk: Int = 17 * 60 + 30, closeOut: Int = 21 * 60,

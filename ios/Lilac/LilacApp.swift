@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     @MainActor static func watchHealth() {
         HealthService.shared.observe { await AppStore.shared.refresh() }
+        HealthFreshness.shared.observe { await AppStore.shared.sourcesChanged() }
     }
 }
 
@@ -50,11 +51,23 @@ final class Router {
     /// The week the Week tab should open on, set by the planning reminder.
     var planNextWeek = false
 
-    func open(kind: String) {
-        if kind == Reminder.Kind.planWeek.rawValue {
-            planNextWeek = true
+    /// A sheet Today should show, asked for by a reminder.
+    struct Request: Equatable { var place: ReminderPlace; var day: DayKey; var id = UUID() }
+    var request: Request?
+
+    func open(kind: String, target: String? = nil, day: DayKey = DayKey(.now)) {
+        let place = ReminderPlace(kind: kind, target: target)
+        request = nil
+        switch place {
+        case .planWeek:
+            // Opened a day late, "next week" is already this week.
+            planNextWeek = day.weekStart == DayKey(.now).weekStart
             tab = .week
-        } else {
+        case .week: tab = .week
+        case .progress: tab = .progress
+        case .today: tab = .today
+        case .measure, .settings, .meal, .closeOut:
+            request = Request(place: place, day: day)
             tab = .today
         }
     }

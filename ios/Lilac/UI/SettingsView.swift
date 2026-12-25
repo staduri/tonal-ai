@@ -59,9 +59,12 @@ struct SettingsView: View {
                     }
                     Toggle("Lunch and dinner", isOn: $schedule.remindMeals)
                     Toggle("Workouts and walks", isOn: $schedule.remindActivities)
+                    if schedule.remindActivities { ActivityLeadPicker(options: $schedule.options) }
                     Toggle("Plan the week on Sunday", isOn: $schedule.remindWeekly)
-                    Toggle("Evening close-out", isOn: $schedule.remindCloseOut)
+                    Toggle("Log your day, in the evening", isOn: $schedule.remindCloseOut)
                 } header: { Text("Reminders") }
+                MeasureReminderSection(options: $schedule.options)
+                SourceReminderSection(options: $schedule.options)
                 Section("Usual times") {
                     MinutePicker(title: "Breakfast", minute: $schedule.breakfast)
                     MinutePicker(title: "Lunch", minute: $schedule.lunch)
@@ -93,6 +96,8 @@ struct SettingsView: View {
             (profile, schedule, loaded) = (store.profile, store.schedule, true)
         }
         .task { allowed = await Notifier.shared.isAllowed() }
+        // "Last received" should be current. Its own task, so closing Settings doesn't cut a sync short.
+        .onChange(of: store.connectionsVersion, initial: true) { Task { await store.refresh() } }
         .onDisappear {
             guard loaded else { return }
             if profile != store.profile, profile.heightCm > 0, profile.kcalTarget > 0 { store.setProfile(profile) }
