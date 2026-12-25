@@ -20,6 +20,7 @@ struct LilacApp: App {
             switch phase {
             case .active:
                 store.open()
+                Task { await store.checkNotifications() }
                 Task { await store.refresh() }
             case .background: BackupService.shared.runIfNeeded()
             default: break
@@ -40,7 +41,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     @MainActor static func watchHealth() {
         HealthService.shared.observe { await AppStore.shared.refresh() }
-        HealthFreshness.shared.observe { await AppStore.shared.sourcesChanged() }
+        HealthFreshness.shared.observe { await AppStore.shared.sourcesChanged(watch: $0) }
     }
 }
 
@@ -74,7 +75,7 @@ final class Router {
         case .summary(let week):
             summary = SummaryRequest(week: week ?? day.weekStart)
             tab = .progress
-        case .measure, .settings, .meal, .closeOut:
+        case .measure, .sources, .tonalSignIn, .meal, .closeOut:
             request = Request(place: place, day: day)
             tab = .today
         }

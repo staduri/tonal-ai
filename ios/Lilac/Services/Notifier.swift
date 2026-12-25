@@ -1,5 +1,6 @@
 import Foundation
 import LilacCore
+import UIKit
 import UserNotifications
 
 final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
@@ -18,6 +19,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             UNNotificationCategory(identifier: Reminder.Kind.measure.rawValue, actions: [snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.stale.rawValue, actions: [], intentIdentifiers: []),
             UNNotificationCategory(identifier: Reminder.Kind.summary.rawValue, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.pickUp.rawValue, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Reminder.Kind.signIn.rawValue, actions: [], intentIdentifiers: []),
         ])
     }
 
@@ -27,9 +30,29 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
 
     func canAsk() async -> Bool { await center.notificationSettings().authorizationStatus == .notDetermined }
 
-    func isAllowed() async -> Bool {
-        let status = await center.notificationSettings().authorizationStatus
-        return status == .authorized || status == .provisional
+    enum Permission { case allowed, notAsked, denied }
+
+    func permission() async -> Permission {
+        switch await center.notificationSettings().authorizationStatus {
+        case .notDetermined: .notAsked
+        case .denied: .denied
+        default: .allowed
+        }
+    }
+
+    /// iOS shows its question only once. After that the switch is in iPhone Settings.
+    @MainActor
+    func turnOn() async {
+        if await canAsk() {
+            _ = await askPermission()
+            await AppStore.shared.publish()
+        } else if let u = URL(string: UIApplication.openNotificationSettingsURLString) { await UIApplication.shared.open(u) }
+    }
+
+    /// Which one-time reminders were really scheduled.
+    @MainActor private var sent: SentReminders {
+        get { UserDefaults.standard.data(forKey: "reminders.sent").flatMap { try? JSONDecoder().decode(SentReminders.self, from: $0) } ?? SentReminders() }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "reminders.sent") }
     }
 
     func isWaiting(for source: DataSource) async -> Bool {
@@ -55,15 +78,23 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
 
     @MainActor
     private func schedulePending(days: [DayRecord], schedule: Schedule, today: DayKey, minute: Int, plannedWeeks: Set<DayKey>, facts: ReminderFacts) async {
+        var facts = facts
+        let allowed = await permission() == .allowed
+        // With notifications off nothing waiting will be shown, so it doesn't count as sent.
+        facts.sent = allowed ? sent : sent.withoutWaiting(now: today, minute: minute)
         let plan = ReminderPlanner.plan(days: days, schedule: schedule, now: today, minute: minute, facts: facts) { plannedWeeks.contains($0) }
-        let reminders = plan.reminders
-        let wanted = Set(reminders.map(\.id))
+        let wanted = Set(plan.reminders.map(\.id))
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         // A snooze belongs to the user. It goes only when its item is done.
         let open = Set(wanted.map { "snooze-" + $0 })
-        center.removePendingNotificationRequests(withIdentifiers: pending.filter { id in
+        let done = Set(pending.filter { id in
             id.hasPrefix("snooze-") ? !open.contains(id) && !ReminderPlanner.isOpen(String(id.dropFirst(7)), days: days, lastMeasured: facts.lastMeasured) : !wanted.contains(id) && !plan.leavesAlone(id)
         })
+        center.removePendingNotificationRequests(withIdentifiers: Array(done))
+        // Snoozes and the two notes below need their places too.
+        let reminders = plan.fitting(beside: pending.count { !done.contains($0) && !wanted.contains($0) } + 2)
+        center.removePendingNotificationRequests(withIdentifiers: wanted.subtracting(reminders.map(\.id)).filter(pending.contains))
+        var failed = false
         for r in reminders {
             let c = UNMutableNotificationContent()
             c.title = r.title
@@ -73,13 +104,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             c.userInfo = ["day": r.day.description, "target": r.target]
             c.threadIdentifier = r.kind.rawValue
             let at = DateComponents(year: r.day.year, month: r.day.month, day: r.day.day, hour: r.minute / 60, minute: r.minute % 60)
-            try? await center.add(UNNotificationRequest(identifier: r.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: false)))
+            do { try await center.add(UNNotificationRequest(identifier: r.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: false))) } catch { failed = true }
         }
-        await addSafetyNets(after: today)
+        // What iOS refused doesn't count as sent either. The next planning tries again.
+        sent = allowed && !failed ? plan.sent : facts.sent.withoutWaiting(now: today, minute: minute)
+        await addSafetyNets(after: today, warnsWhenOut: plan.warnsWhenOut)
     }
 
     /// Reminders cover a week. If the app stays shut that long, one last note says so.
-    private func addSafetyNets(after today: DayKey) async {
+    private func addSafetyNets(after today: DayKey, warnsWhenOut: Bool) async {
         func add(_ id: String, _ title: String, _ body: String, _ day: DayKey) async {
             let c = UNMutableNotificationContent()
             c.title = title
@@ -87,7 +120,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, @unchecked Sen
             let at = DateComponents(year: day.year, month: day.month, day: day.day, hour: 10)
             try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: false)))
         }
-        await add("quiet", "Your plan has gone quiet", "Open Lilac to bring back your reminders.", today.adding(7))
+        if warnsWhenOut { await add("quiet", "Your plan has gone quiet", "Open Lilac to bring back your reminders.", today.adding(7)) }
         if let expiry = BuildInfo.expires { await add("expiry", "Lilac needs an update", "This TestFlight build stops opening on \(expiry.formatted(date: .abbreviated, time: .omitted)).", DayKey(expiry).adding(-14)) }
     }
 

@@ -461,7 +461,7 @@ extension ReminderPlanner {
         let due = o.nextSummary(from: now, minute: minute)
         let note = note?.day == due ? note : nil
         if let note, note.body == nil { return nil }
-        let day = (0..<3).map { due.adding($0) }.first { d in others.count { $0.day == d && $0.kind != .meal } < perDay } ?? due
+        let day = roomyDay(from: due, others) ?? due
         let taken = others.filter { $0.day == day }.map(\.minute)
         let at = stride(from: o.summaryMinute, through: min(o.summaryMinute + 90, 1439), by: 10).first { m in taken.allSatisfy { abs($0 - m) >= 10 } } ?? o.summaryMinute
         // A day late, what was written may no longer be so.

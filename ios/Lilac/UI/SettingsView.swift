@@ -26,13 +26,17 @@ struct SettingsView: View {
     @State private var loaded = false
     @State private var importing = false
     @State private var message: String?
-    @State private var allowed = true
+    /// Opens at "When nothing arrives" instead of the top.
+    var showsSources = false
+    @State private var signIn: SignInSheet.Service?
 
     var body: some View {
         let _ = store.connectionsVersion
         NavigationStack {
+            ScrollViewReader { scroll in
             Form {
                 Section("Connections") {
+                    TonalSignedOutRows { signIn = .tonal }
                     ConnectionRows()
                 }
                 Section { BackupRows(); RestoreButton(done: { (profile, schedule) = (store.profile, store.schedule) }, offersUndo: true) } header: { Text("Backup") } footer: {
@@ -46,23 +50,17 @@ struct SettingsView: View {
                     if total != 100 { Text("Protein, carbs and fat add up to \(total)%. They should make 100%.").foregroundStyle(Color.rose) }
                 }
                 Section {
-                    if !allowed {
-                        Button("Turn on notifications") {
-                            Task {
-                                // iOS shows its question only once. After that the switch is in Settings.
-                                if await Notifier.shared.canAsk() {
-                                    allowed = await Notifier.shared.askPermission()
-                                    await store.publish()
-                                } else if let u = URL(string: UIApplication.openNotificationSettingsURLString) { await UIApplication.shared.open(u) }
-                            }
-                        }
+                    if let state = store.sources.notifications, state != .allowed {
+                        Button("Turn on notifications") { Task { await Notifier.shared.turnOn() } }
                     }
                     Toggle("Lunch and dinner", isOn: $schedule.remindMeals)
                     Toggle("Workouts and walks", isOn: $schedule.remindActivities)
                     if schedule.remindActivities { ActivityLeadPicker(options: $schedule.options) }
                     Toggle("Plan the week on Sunday", isOn: $schedule.remindWeekly)
                     Toggle("Log your day, in the evening", isOn: $schedule.remindCloseOut)
-                } header: { Text("Reminders") }
+                } header: { Text("Reminders") } footer: {
+                    if schedule.remindMeals || schedule.remindCloseOut { Text("Meal and evening reminders pause after 3 days with nothing logged. They come back when you log something.") }
+                }
                 SummaryReminderSection(options: $schedule.options)
                 MeasureReminderSection(options: $schedule.options)
                 SourceReminderSection(options: $schedule.options)
@@ -88,6 +86,15 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
+            .task {
+                guard showsSources else { return }
+                // Again once rows above have settled. The Watch row is in the middle, with the section's title above it.
+                for wait in [100, 500] {
+                    try? await Task.sleep(for: .milliseconds(wait))
+                    scroll.scrollTo(DataSource.watch.rawValue, anchor: .center)
+                }
+            }
+            }
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
@@ -96,7 +103,8 @@ struct SettingsView: View {
             guard !loaded else { return }
             (profile, schedule, loaded) = (store.profile, store.schedule, true)
         }
-        .task { allowed = await Notifier.shared.isAllowed() }
+        .task { await store.checkNotifications() }
+        .sheet(item: $signIn) { SignInSheet(service: $0) }
         // "Last received" should be current. Its own task, so closing Settings doesn't cut a sync short.
         .onChange(of: store.connectionsVersion, initial: true) { Task { await store.refresh() } }
         .onDisappear {

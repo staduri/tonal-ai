@@ -146,6 +146,7 @@ final class AppStore {
         var record = day(key)
         change(&record)
         guard record != days[key] else { return }
+        if record.handLog != day(key).handLog { Self.lastHandLog = DayKey(.now) }
         write([record])
     }
 
