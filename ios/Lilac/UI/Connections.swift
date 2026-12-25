@@ -70,7 +70,7 @@ struct DeepSeekSheet: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let problem { Text(problem).foregroundStyle(Color.rose) }
-                        Text("Saved in this iPhone's keychain. DeepSeek gets the foods you type, photos you take of labels, ingredient lists, the focus and movements for a workout, and your week's totals when you ask for a review. Never your name, weight or measurements. Set a spending limit or a small balance on the key at DeepSeek.")
+                        Text("Saved in this iPhone's keychain. DeepSeek gets the foods you type, photos you take of products and labels, ingredient lists, the focus and movements for a workout, and your week's totals when you ask for a review. Never your name, weight or measurements. Set a spending limit or a small balance on the key at DeepSeek.")
                     }
                 }
                 Button { save() } label: { HStack { Text(busy ? "Checking" : "Save key"); if busy { Spacer(); ProgressView() } } }.disabled(key.isEmpty || busy)

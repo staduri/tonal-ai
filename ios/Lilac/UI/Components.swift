@@ -87,7 +87,7 @@ struct IngredientRow: View {
                     CheckMark(on: item.isChecked)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.name).foregroundStyle(Color.ink)
-                        Text(item.macrosUnknown == true ? "Calories unknown" : kcal(item.isChecked ? item.eatenMacros.kcal : item.macros.kcal))
+                        Text(item.macrosUnknown == true ? "Calories unknown" : kcal(item.isChecked ? item.eatenMacros.kcal : item.macros.kcal) + (item.estimated == true ? ", estimate" : ""))
                             .font(.footnote).foregroundStyle(Color.muted)
                     }
                     Spacer(minLength: 0)
@@ -95,7 +95,7 @@ struct IngredientRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(item.name), \(amount(item.quantity, item.unit))")
+            .accessibilityLabel("\(item.name), \(amount(item.quantity, item.unit))\(item.estimated == true ? ", calories estimated" : "")")
             .accessibilityValue(item.isChecked ? "Eaten" : "Not checked")
 
             Button(action: onAmount) {
@@ -164,7 +164,7 @@ struct AmountSheet: View {
     private var line: String {
         let planned = "You planned \(amount(item.quantity, item.unit))."
         guard item.macrosUnknown != true, value.isFinite, item.quantity > 0 else { return planned }
-        return "\(amount(value, item.unit)) is \(kcal(item.macros.kcal * value / item.quantity)). \(planned)"
+        return "\(amount(value, item.unit)) is \(kcal(item.macros.kcal * value / item.quantity))\(item.estimated == true ? ", an estimate" : ""). \(planned)"
     }
 
     private var step: Double { item.quantity >= 100 ? 25 : item.quantity >= 20 ? 5 : 1 }

@@ -2,9 +2,16 @@ import LilacCore
 import UIKit
 import Vision
 
-/// Looks up a scanned product in Open Food Facts, a free public database. Only the barcode number is sent.
+/// Looks up products in Open Food Facts, a free public database. Only the barcode number or the searched words are sent.
 struct ProductService: Sendable {
     static let shared = ProductService()
+
+    private actor Pace {
+        private var pace = RequestPace()
+        func take() -> Bool { pace.take(at: .now) }
+        func hold() { pace.hold(at: .now) }
+    }
+    private let pace = Pace()
 
     /// Nil when nobody has added the product yet.
     func lookup(_ barcode: String) async throws -> FoodDraft? {
@@ -16,8 +23,33 @@ struct ProductService: Sendable {
         }
     }
 
+    /// Products whose name or brand fits these words, best first. Empty when none do.
+    func search(_ words: String) async throws -> [ProductMatch] {
+        guard let body = OpenFoodFacts.searchBody(words) else { return [] }
+        let busy = ServiceError.rejected("Open Food Facts is busy. Try again in a minute, or photograph the label.")
+        guard await pace.take() else { throw busy }
+        let (data, code) = try await HTTP.send(HTTP.request("POST", OpenFoodFacts.searchURL, headers: ["User-Agent": "Lilac/1.0"], json: body, timeout: 15))
+        switch code {
+        case 200: break
+        case 429, 503:
+            await pace.hold()
+            throw busy
+        default: throw ServiceError.server("Open Food Facts", code)
+        }
+        guard let found = OpenFoodFacts.parseMatches(data, for: words) else { throw ServiceError.unreadable("Open Food Facts") }
+        return found
+    }
+
     /// The first readable product barcode in a photo.
-    func barcode(in photo: Data) async -> String? {
+    func barcode(in photo: Data) async -> String? { await barcode { VNImageRequestHandler(data: photo) } }
+
+    /// Reads the full-size photo, because a barcode on the edge of it is too small once shrunk for sending.
+    func barcode(in photo: UIImage) async -> String? {
+        guard let image = photo.cgImage else { return nil }
+        return await barcode { VNImageRequestHandler(cgImage: image) }
+    }
+
+    private func barcode(_ photo: @escaping @Sendable () -> VNImageRequestHandler) async -> String? {
         await Task.detached {
             // The older reader is a second chance, and the only one that finds anything in the simulator.
             for revision in [VNDetectBarcodesRequest.currentRevision, VNDetectBarcodesRequestRevision2] {
@@ -30,7 +62,7 @@ struct ProductService: Sendable {
                     if let cpu = devices.first(where: { if case .cpu = $0 { true } else { false } }) { request.setComputeDevice(cpu, for: stage) }
                 }
                 #endif
-                try? VNImageRequestHandler(data: photo).perform([request])
+                try? photo().perform([request])
                 if let code = (request.results ?? []).lazy.compactMap({ $0.payloadStringValue.flatMap(Barcode.normalize) }).first { return code }
             }
             return nil

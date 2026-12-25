@@ -40,14 +40,17 @@ public struct Food: Codable, Hashable, Sendable, Identifiable {
     public var macros: Macros
     /// Set for scanned products, so the next scan finds it without a lookup.
     public var barcode: String?
+    /// Set when the numbers are a guess from the food's name.
+    public var estimated: Bool?
 
-    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String, macros: Macros, barcode: String? = nil) {
+    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String, macros: Macros, barcode: String? = nil, estimated: Bool? = nil) {
         self.id = id
         self.name = name
         self.quantity = quantity
         self.unit = unit
         self.macros = macros
         self.barcode = barcode
+        self.estimated = estimated
     }
 
     public func macros(for amount: Double) -> Macros {
@@ -72,9 +75,12 @@ public struct MealItem: Codable, Hashable, Sendable, Identifiable {
     public var eaten: Double?
     /// Set when nobody knows the macros yet. Shown as unknown, never as 0 kcal.
     public var macrosUnknown: Bool?
+    /// Set when the macros are a guess rather than read from a label or product.
+    public var estimated: Bool?
 
-    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String = "g", macros: Macros, eaten: Double? = nil, macrosUnknown: Bool? = nil) {
+    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String = "g", macros: Macros, eaten: Double? = nil, macrosUnknown: Bool? = nil, estimated: Bool? = nil) {
         self.macrosUnknown = macrosUnknown
+        self.estimated = estimated
         self.id = id
         self.name = name
         self.quantity = quantity
@@ -98,7 +104,7 @@ public struct MealItem: Codable, Hashable, Sendable, Identifiable {
     }
 
     public func freshCopy() -> MealItem {
-        MealItem(name: name, quantity: quantity, unit: unit, macros: macros, macrosUnknown: macrosUnknown)
+        MealItem(name: name, quantity: quantity, unit: unit, macros: macros, macrosUnknown: macrosUnknown, estimated: estimated)
     }
 }
 

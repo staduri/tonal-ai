@@ -45,6 +45,7 @@ public struct FoodDraft: Hashable, Sendable {
     public var carbs: Double?
     public var fat: Double?
     public var barcode: String?
+    public var estimated = false
 
     public init(name: String = "", quantity: Double? = nil, unit: String = "g", kcal: Double? = nil, protein: Double? = nil,
                 carbs: Double? = nil, fat: Double? = nil, barcode: String? = nil) {
@@ -61,6 +62,7 @@ public struct FoodDraft: Hashable, Sendable {
     public init(_ f: Food) {
         self.init(name: f.name, quantity: f.quantity, unit: f.unit, kcal: f.macros.kcal, protein: f.macros.protein,
                   carbs: f.macros.carbs, fat: f.macros.fat, barcode: f.barcode)
+        estimated = f.estimated == true
     }
 
     public var missing: [String] {
