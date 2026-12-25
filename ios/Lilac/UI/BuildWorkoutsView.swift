@@ -41,6 +41,8 @@ struct BuildWorkoutsView: View {
         var day: DayKey
         var activity: PlannedActivity
         var draft: TonalDraft?
+        /// The workout as it was saved when this screen last looked.
+        var saved: TonalDraft?
         var light = false
         var problem: String?
         var id: UUID { activity.id }
@@ -52,7 +54,6 @@ struct BuildWorkoutsView: View {
     @State private var problem: String?
     @State private var note: String?
     @State private var editing: Job?
-    /// Leaving mid-send and coming back could send the same workout twice.
     @State private var isSending = false
 
     private var ready: Int { jobs.count { $0.draft?.exercises.isEmpty == false && $0.draft?.tonalID == nil } }
@@ -60,7 +61,7 @@ struct BuildWorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let status { HStack { Text(status); Spacer(); ProgressView() } }
+                if let line = sendingTitle ?? status { HStack { Text(line); Spacer(); ProgressView() } }
                 if let problem {
                     Text(problem)
                     Button("Try again") { Task { await prepare() } }
@@ -97,7 +98,7 @@ struct BuildWorkoutsView: View {
                         Text("\(job.day.weekday.name): \(job.activity.title)")
                     } footer: {
                         if let d = job.draft {
-                            Text(d.tonalID != nil ? "On your Tonal" : d.sending == true ? "Tonal never confirmed this one. Send it again to settle it before changing anything." : "\(d.totalSets) sets" + (d.estimatedMinutes.map { ", about \($0) min" } ?? "") + ". Swipe an exercise to swap or remove it.")
+                            Text(d.tonalID != nil ? "On your Tonal" : TonalSender.shared.isSending(job.id) ? "On its way to Tonal. You can close this." : d.sending == true ? "Tonal never confirmed this one. Send it again to settle it before changing anything." : "\(d.totalSets) sets" + (d.estimatedMinutes.map { ", about \($0) min" } ?? "") + ". Swipe an exercise to swap or remove it.")
                         }
                     }
                 }
@@ -110,8 +111,8 @@ struct BuildWorkoutsView: View {
                 }
             }
             .navigationTitle("Tonal workouts").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(ready > 0 ? "Not now" : "Done") { dismiss() }.disabled(isSending) } }
-            .interactiveDismissDisabled(status != nil)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(isSending ? "Close" : ready > 0 ? "Not now" : "Done") { dismiss() } } }
+            .interactiveDismissDisabled(status != nil && !isSending)
         }
         .task { await prepare() }
         .sheet(item: $editing) { job in
@@ -124,7 +125,7 @@ struct BuildWorkoutsView: View {
                     d.activities[at].apply(edit, drafted: job.draft)
                 }
                 guard let saved = store.day(job.day).activities.first(where: { $0.id == job.id }), saved.workout?.custom == true else { return }
-                (jobs[i].activity, jobs[i].draft, jobs[i].problem) = (saved, saved.workout, nil)
+                (jobs[i].activity, jobs[i].draft, jobs[i].saved, jobs[i].problem) = (saved, saved.workout, saved.workout, nil)
             }
         }
     }
@@ -140,8 +141,16 @@ struct BuildWorkoutsView: View {
         if jobs.isEmpty {
             jobs = days.flatMap { key in
                 store.day(key).activities.filter { $0.kind == .strength && $0.workout?.tonalID == nil && (only == nil ? $0.status == .planned : $0.id == only) }
-                    .map { Job(day: key, activity: $0, draft: $0.workout, light: key == store.today && store.shortSleep) }
+                    .map { Job(day: key, activity: $0, draft: $0.workout, saved: $0.workout, light: key == store.today && store.shortSleep) }
             }
+        }
+        // Closed while something was on its way: wait for that send instead of offering another.
+        let moving = jobs.filter { TonalSender.shared.isSending($0.id) }
+        if !moving.isEmpty {
+            isSending = true
+            status = "Sending"
+            report(await TonalSender.shared.send(moving.map { ($0.day, $0.id) }), for: moving.map(\.id))
+            isSending = false
         }
         for job in jobs where job.draft == nil {
             status = "Building \(job.activity.title) for \(job.day.weekday.name)"
@@ -181,10 +190,45 @@ struct BuildWorkoutsView: View {
         jobs[i].draft?.exercises[at] = new
     }
 
-    private func save(_ job: Job) {
-        store.edit(job.day) { d in
-            guard let i = d.activities.firstIndex(where: { $0.id == job.activity.id }) else { return }
-            d.activities[i].workout = job.draft
+    private var sendingTitle: String? {
+        guard isSending, let id = TonalSender.shared.current, let job = jobs.first(where: { $0.id == id }) else { return nil }
+        return "Sending \(job.activity.title)"
+    }
+
+    /// Puts the draft on its day, which has to happen before it can be sent. If the day's workout was changed or
+    /// sent from somewhere else since, that one stays and is shown instead.
+    private func place(_ i: Int) -> Bool {
+        let job = jobs[i]
+        guard let now = store.session(job.id)?.activity else {
+            jobs[i].problem = "Not sent. This workout isn't on your plan any more."
+            return false
+        }
+        guard now.workout == job.saved else {
+            (jobs[i].activity, jobs[i].draft, jobs[i].saved) = (now, now.workout, now.workout)
+            if now.workout?.tonalID == nil { jobs[i].problem = "This workout was changed on another screen. Check it, then send it." }
+            return false
+        }
+        if now.workout != job.draft, let day = store.session(job.id)?.day {
+            store.edit(day) { d in
+                guard let at = d.activities.firstIndex(where: { $0.id == job.id }) else { return }
+                d.activities[at].workout = job.draft
+            }
+        }
+        guard store.session(job.id)?.activity.workout == job.draft else {
+            jobs[i].problem = "Lilac couldn't save this workout, so it wasn't sent."
+            return false
+        }
+        jobs[i].saved = job.draft
+        return true
+    }
+
+    /// Shows what is saved now, with what went wrong.
+    private func report(_ problems: [UUID: String], for ids: [UUID]) {
+        for id in ids {
+            guard let i = jobs.firstIndex(where: { $0.id == id }) else { continue }
+            jobs[i].problem = problems[id]
+            guard let now = store.session(id) else { continue }
+            (jobs[i].day, jobs[i].activity, jobs[i].draft, jobs[i].saved) = (now.day, now.activity, now.activity.workout, now.activity.workout)
         }
     }
 
@@ -193,42 +237,11 @@ struct BuildWorkoutsView: View {
         isSending = true
         defer { (status, isSending) = (nil, false) }
         status = "Checking Tonal"
-        // Two sessions can share a name and a day, and a resend is matched by title, so every new one gets its own.
-        var taken: Set<String>?, unread: Error?
-        do { taken = try await TonalService.shared.recentTitles() } catch { unread = error }
-        taken?.formUnion(jobs.flatMap { store.day($0.day).activities }.compactMap { $0.workout.flatMap { $0.tonalID != nil || $0.sending == true ? $0.title : nil } })
-        for i in jobs.indices where jobs[i].draft != nil && jobs[i].draft?.tonalID == nil {
-            guard let draft = jobs[i].draft, !draft.exercises.isEmpty else { continue }
-            status = "Sending \(jobs[i].activity.title)"
-            let unclear = draft.sending == true
-            guard let title = draft.sendTitle("\(jobs[i].activity.title), \(jobs[i].day.brief)", taken: taken) else {
-                jobs[i].problem = "Not sent. Lilac first has to see what's already on your Tonal. \(unread?.localizedDescription ?? "")"
-                continue
-            }
-            taken?.insert(title)
-            jobs[i].draft?.title = title
-            jobs[i].draft?.sending = true
+        var items: [(day: DayKey, id: UUID)] = []
+        for i in jobs.indices where jobs[i].draft?.exercises.isEmpty == false && jobs[i].draft?.tonalID == nil {
             jobs[i].problem = nil
-            save(jobs[i])
-            // Without the mark on disk, a lost answer could lead to a second copy.
-            guard store.day(jobs[i].day).activities.first(where: { $0.id == jobs[i].id })?.workout?.sending == true else {
-                if !unclear { jobs[i].draft?.sending = nil }
-                jobs[i].problem = "Lilac couldn't save this workout, so it wasn't sent."
-                continue
-            }
-            do {
-                jobs[i].draft?.tonalID = try await TonalService.shared.create(title: title, exercises: draft.exercises, checkFirst: unclear)
-                jobs[i].draft?.sending = nil
-            } catch {
-                // A clear no means nothing was made, so the draft can change again. Anything else stays unsettled.
-                switch error as? ServiceError {
-                case .signedOut, .rejected: jobs[i].draft?.sending = unclear ? true : nil
-                case .server(_, let code) where (400..<500).contains(code): jobs[i].draft?.sending = unclear ? true : nil
-                default: break
-                }
-                jobs[i].problem = "\(error.localizedDescription) Your plan is saved. Sending again won't make a second copy."
-            }
-            save(jobs[i])
+            if place(i) { items.append((jobs[i].day, jobs[i].id)) }
         }
+        report(await TonalSender.shared.send(items), for: items.map(\.id))
     }
 }

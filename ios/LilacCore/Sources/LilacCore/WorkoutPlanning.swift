@@ -274,8 +274,11 @@ public struct WorkoutEdit: Hashable, Sendable {
     public var target: WorkoutTarget
     public var minutes: Int
     public var exercises: [ExercisePick]
+    /// The Tonal workout this is a copy of.
+    public var sourceID: String?
 
-    public init(name: String = "", target: WorkoutTarget, minutes: Int, exercises: [ExercisePick]) {
+    public init(name: String = "", target: WorkoutTarget, minutes: Int, exercises: [ExercisePick], sourceID: String? = nil) {
+        self.sourceID = sourceID
         self.name = name
         self.target = target
         self.minutes = minutes
@@ -316,8 +319,13 @@ public extension PlannedActivity {
         if workout?.exercises.regrouped() == exercises {
             workout?.custom = true
         } else {
+            // An edited copy remembers where it came from. A different workout put in its place doesn't.
+            let source = edit.sourceID ?? workout.flatMap { old in
+                Set(old.exercises.map(\.id)).isDisjoint(with: exercises.map(\.id)) ? nil : old.sourceID
+            }
             workout = TonalDraft(title: title, exercises: exercises)
             workout?.custom = true
+            workout?.sourceID = source
         }
         return true
     }

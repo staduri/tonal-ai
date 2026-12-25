@@ -17,6 +17,7 @@ actor TonalService {
     private var userID: String?
     private var movementCache: [TonalMovement]?
     private var sessionCache: (read: Date, all: [RecordedWorkout])?
+    private var workoutCache: [String: TonalWorkoutDetail] = [:]
 
     nonisolated var isConnected: Bool { Keychain.get(.tonalRefresh) != nil }
 
@@ -38,7 +39,7 @@ actor TonalService {
         guard let refresh = t.refresh_token else { throw ServiceError.unreadable("Tonal") }
         guard Keychain.set(.tonalRefresh, refresh) else { throw ServiceError.rejected("Couldn't save the Tonal sign-in to this iPhone's keychain.") }
         accept(t)
-        (userID, sessionCache) = (nil, nil)
+        (userID, sessionCache, workoutCache) = (nil, nil, [:])
         Self.signedOutOn = nil
     }
 
@@ -47,7 +48,7 @@ actor TonalService {
         Self.signedOutOn = nil
         idToken = nil
         expires = .distantPast
-        (userID, sessionCache) = (nil, nil)
+        (userID, sessionCache, workoutCache) = (nil, nil, [:])
     }
 
     private struct Tokens: Decodable { var id_token: String; var refresh_token: String?; var expires_in: Double? }
@@ -215,6 +216,50 @@ actor TonalService {
         struct Reply: Decodable { var duration: Double }
         let body = try JSONEncoder().encode(Body(sets: TonalWorkoutBuilder.sets(for: exercises)))
         return Int((try decode(Reply.self, try await call("POST", "/user-workouts/estimate", json: body)).duration / 60).rounded())
+    }
+
+    // MARK: Calendar, library and programs. Reading only: no call that joins a program is known, so none is made.
+
+    /// Ids come from Tonal's answers and go into an address, so anything unusual is refused.
+    private func path(_ start: String, _ id: String) throws -> String {
+        guard !id.isEmpty, id.count <= 80, id.utf8.allSatisfy({ $0 == 45 || $0 == 95 || (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }) else {
+            throw ServiceError.unreadable("Tonal")
+        }
+        return start + id
+    }
+
+    func calendar() async throws -> TonalCalendar {
+        try decode(TonalCalendar.self, try await call("GET", "/users/\(try await user())/calendar/home"))
+    }
+
+    func shelves() async throws -> [TonalShelf] {
+        let list = try decode(LooseList<TonalShelf>.self, try await call("GET", "/explore/workouts"))
+        guard !list.isUnreadable else { throw ServiceError.unreadable("Tonal") }
+        return list.rows
+    }
+
+    /// Kept in memory, because a list asks for the same workout every time it scrolls by.
+    func workout(_ id: String) async throws -> TonalWorkoutDetail {
+        if let known = workoutCache[id] { return known }
+        let detail = try decode(TonalWorkoutDetail.self, try await call("GET", try path("/workouts/", id)))
+        workoutCache[id] = detail
+        return detail
+    }
+
+    func program(_ id: String) async throws -> TonalProgram {
+        try decode(TonalProgram.self, try await call("GET", try path("/programs/", id)))
+    }
+
+    /// The program the person's Tonal calendar points at, if any. Only a few workouts are looked up.
+    func calendarProgram(_ calendar: TonalCalendar, today: DayKey) async throws -> (id: String, workoutID: String, day: DayKey)? {
+        var seen = Set<String>()
+        for (day, tile) in calendar.programTiles(today: today).filter({ seen.insert($0.tile.workoutID).inserted }).prefix(6) {
+            do { if let id = try await workout(tile.workoutID).programID { return (id, tile.workoutID, day) } } catch let e as ServiceError {
+                // One missing workout says nothing about the next. A lost connection does.
+                if e == .offline || e == .signedOut("Tonal") { throw e }
+            }
+        }
+        return nil
     }
 
     private struct Listed: Decodable { var id: String; var title: String? }

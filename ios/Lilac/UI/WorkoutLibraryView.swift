@@ -8,10 +8,19 @@ struct WorkoutLibraryView: View {
     @State private var editing: SavedWorkout?
     @State private var deleting: SavedWorkout?
     @State private var note: String?
+    @State private var creating: Creating?
+
+    private struct Creating: Identifiable { let id = UUID(); var copying: CreatorDraft? }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Button("Create a workout", systemImage: "sparkles") { creating = Creating() }
+                    NavigationLink { TonalBrowseView(day: nil) { creating = Creating(copying: $0) } } label: {
+                        Label("Suggestions, programs and library from Tonal", systemImage: "square.stack")
+                    }
+                } footer: { Text("Describe what you want, or start from something Tonal made.") }
                 if store.savedWorkouts.isEmpty {
                     Text("Nothing saved yet. Build a workout here, or save one while editing a day.").foregroundStyle(Color.muted)
                 }
@@ -42,13 +51,13 @@ struct WorkoutLibraryView: View {
                     .swipeActions { Button("Delete") { deleting = w }.tint(.red) }
                 }
                 Section {
-                    Button("New workout", systemImage: "plus") {
+                    Button("Build one by hand", systemImage: "plus") {
                         editing = SavedWorkout(name: "", minutes: 40, exercises: [])
                     }
                 } footer: { if let note { Text(note) } }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
-            .navigationTitle("Saved workouts").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Workouts").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(item: $editing) { w in
                 WorkoutEditorView(edit: WorkoutEdit(w), day: nil, isOnTonal: false) { edit in
@@ -62,6 +71,8 @@ struct WorkoutLibraryView: View {
                 Button("Delete", role: .destructive) { store.deleteWorkout(w.id) }
             } message: { _ in Text("Days that already use it keep their copy.") }
         }
+        // Outside the stack, because a copy is handed over from a page pushed on top.
+        .fullScreenCover(item: $creating) { WorkoutCreatorView(day: nil, copying: $0.copying) }
     }
 
     private func use(_ w: SavedWorkout, on day: DayKey) {
