@@ -40,14 +40,17 @@ public struct Food: Codable, Hashable, Sendable, Identifiable {
     public var macros: Macros
     /// Set for scanned products, so the next scan finds it without a lookup.
     public var barcode: String?
+    /// Set when the numbers are a guess from the food's name.
+    public var estimated: Bool?
 
-    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String, macros: Macros, barcode: String? = nil) {
+    public init(id: UUID = UUID(), name: String, quantity: Double, unit: String, macros: Macros, barcode: String? = nil, estimated: Bool? = nil) {
         self.id = id
         self.name = name
         self.quantity = quantity
         self.unit = unit
         self.macros = macros
         self.barcode = barcode
+        self.estimated = estimated
     }
 
     public func macros(for amount: Double) -> Macros {
