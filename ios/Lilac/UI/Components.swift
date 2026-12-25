@@ -29,6 +29,7 @@ struct FilledButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(Color.onLavender)
             .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 14))
@@ -39,7 +40,7 @@ struct SoftButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 16).padding(.vertical, 10)
             .frame(minHeight: 50)
             .foregroundStyle(Color.lavender)
             .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
