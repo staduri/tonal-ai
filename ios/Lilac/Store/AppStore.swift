@@ -248,7 +248,7 @@ final class AppStore {
         guard isOpen, onboarded else { return }
         let from = today.weekStart.adding(-7)
         health = await HealthService.shared.snapshot(from: from, today: today, keeping: health)
-        healthLoaded = true
+        healthLoaded = health.answered
         var recorded = health.workouts
         if TonalService.shared.isConnected {
             if let sessions = try? await TonalService.shared.sessions() { recorded += sessions.filter { DayKey($0.start) >= from } }

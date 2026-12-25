@@ -119,7 +119,12 @@ final class BackupService {
     func restore(from file: URL, typedKey: String?) throws {
         let scoped = file.startAccessingSecurityScopedResource()
         defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: file)
+        // Coordinated, so a backup still in iCloud is downloaded first.
+        var coordination: NSError?
+        var read: Result<Data, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: file, error: &coordination) { url in read = Result { try Data(contentsOf: url) } }
+        if let coordination { throw coordination }
+        guard let data = try read?.get() else { throw BackupError.notABackup }
         guard let key = typedKey.map({ RecoveryKey($0) }) ?? Keychain.get(.recoveryKey).flatMap({ RecoveryKey($0) }) else { throw BackupError.wrongKey }
         let archive = try BackupFile.open(data, key: key)
         // This phone's own key stays: its earlier backups need it.

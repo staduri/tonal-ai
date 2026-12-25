@@ -268,6 +268,8 @@ struct BuildWorkoutsView: View {
     @State private var status: String? = "Loading Tonal's movements"
     @State private var problem: String?
     @State private var note: String?
+    /// Leaving mid-send and coming back could send the same workout twice.
+    @State private var isSending = false
 
     private var ready: Int { jobs.count { $0.draft != nil && $0.draft?.tonalID == nil } }
 
@@ -318,7 +320,7 @@ struct BuildWorkoutsView: View {
                 }
             }
             .navigationTitle("Tonal workouts").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(ready > 0 ? "Not now" : "Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(ready > 0 ? "Not now" : "Done") { dismiss() }.disabled(isSending) } }
             .interactiveDismissDisabled(status != nil)
         }
         .task { await prepare() }
@@ -390,7 +392,9 @@ struct BuildWorkoutsView: View {
     }
 
     private func send() async {
-        defer { status = nil }
+        guard !isSending else { return }
+        isSending = true
+        defer { (status, isSending) = (nil, false) }
         for i in jobs.indices where jobs[i].draft != nil && jobs[i].draft?.tonalID == nil {
             guard let draft = jobs[i].draft, !draft.exercises.isEmpty else { continue }
             status = "Sending \(jobs[i].activity.title)"

@@ -114,7 +114,7 @@ private struct BarcodePage: View {
     }
 
     private func look(up raw: String) {
-        guard !busy, visible else { return }
+        guard !busy, visible, path.last == .scan else { return }
         guard let code = Barcode.normalize(raw) else {
             problem = "That isn't a complete barcode number. Check the digits."
             return

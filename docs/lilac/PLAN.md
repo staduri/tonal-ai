@@ -13,6 +13,15 @@ Personal iPhone app for two people. Working name "Lilac". It replaces a tracking
 - "Onboarding should have me connect apple health, tonal, and Nuven."
 - Devices: Hume scale, Apple Watch, Tonal.
 
+Added 2026-12-24 (each its own pull request):
+- "improve the product so it's highly flexible and allows all kinds of combinations and workouts on tonal"
+- "Send push notifications when a scheduled activity is up, send notification to log for the day, send notification to enter full body measurements"
+- "Send notifications when data from a place has not been received in a while as a reminder to go measure. Apple health should give you hume data"
+- "Usuals can be summarized and use model to pull up history over last 1 month, 2 weeks, and 1 week"
+- "Spot trends and have a tab for that, kinda like what apple health does"
+- Barcode scanner "with product image fallback"
+- "add a share activity with a nice summary card to share over whatsapp. Summary card should include progress stats"
+
 ## What the sheet did
 A repeated daily meal plan with an amount per ingredient, a weekly split of strength, cardio and dog walks, tape measurements with Navy body fat, and a food reference table with calorie and macro targets. The personal numbers stay out of this public repo.
 
