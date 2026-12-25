@@ -45,7 +45,7 @@ struct WeekView: View {
                     Card {
                         VStack(spacing: 0) {
                             ForEach(records) { d in
-                                Button { editing = d.day } label: { row(d) }.buttonStyle(.plain)
+                                Button { editing = d.day } label: { row(d) }.buttonStyle(PopButton())
                                 if d.day != records.last?.day { Divider() }
                             }
                         }

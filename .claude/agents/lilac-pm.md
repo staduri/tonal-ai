@@ -35,6 +35,8 @@ Add a line whenever a review misses something a person then hits.
 - Count the taps to finish the thing the owner asked for, from where they would start. A workout could be built but not sent.
 - When features arrive together, look for two screens giving different answers from the same data.
 - Things the owner names as a list are separate requests. Check each one off by name.
+- Read a generated plan as the person eating it or doing it, not only its totals.
+- For each new setup question, ask how someone who already finished setup gets to answer it.
 
 ## What you can't approve
 You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER` for: uploading to TestFlight or the App Store, pushing to or merging into the public repo without their word, entering or creating accounts or credentials, spending money, sending messages, deleting real data, changing the Nuven server, or putting personal details in the repo. Then name what can continue without it.

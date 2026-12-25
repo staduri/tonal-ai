@@ -283,6 +283,12 @@ private struct PlanQuestions: View {
 
     var body: some View {
         Form {
+            // Someone who set up before Lilac asked about this.
+            if store.profile.activity == nil {
+                Section {
+                    NavigationLink { TargetsView() } label: { Label("Set your activity and goal", systemImage: "figure.walk.motion").foregroundStyle(Color.lavender) }
+                } footer: { Text("Lilac doesn't know how active you are yet, so it starts light.") }
+            }
             Section {
                 ForEach(WeekPlanner.choices) { kind in
                     Toggle(isOn: Binding(get: { plan.include.contains(kind) }, set: { on in
@@ -292,7 +298,6 @@ private struct PlanQuestions: View {
             } header: { Text("What should I include?") } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if plan.fromHistory { Text("Switched on from what you've done in the last 4 weeks.") }
-                    if store.profile.activity == nil { Text("Lilac doesn't know how active you are yet, so it starts light.") }
                 }
             }
             Section {
@@ -335,7 +340,7 @@ private struct PlanDraft: View {
                     Text(changed ? "A draft. Nothing is saved until you use it." : "There is nothing to add. These days are already planned.").font(.footnote).foregroundStyle(Color.muted)
                     ForEach([plan.note, plan.mealProblem].compactMap { $0 }, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color.muted) }
                 }
-                ForEach(days) { d in PlanDayCard(plan: plan, day: d) { creating = d.id } }
+                ForEach(Array(days.enumerated()), id: \.element.id) { i, d in PlanDayCard(plan: plan, day: d) { creating = d.id }.popIn(i) }
                 if plan.canReplaceMore {
                     VStack(alignment: .leading, spacing: 6) {
                         Button("Replace unlogged days", systemImage: "arrow.triangle.2.circlepath") { Task { await plan.makeDraft(.replace) } }.buttonStyle(SoftButton())
@@ -411,7 +416,7 @@ private struct PlanActivityRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(activity.title)  \(Text("\(activity.minutes)\u{00A0}min").font(.footnote).foregroundStyle(Color.muted))")
                     .accessibilityLabel("\(activity.title), \(activity.minutes) minutes\(activity.status == .done ? ", done" : "")")
-                if let create { Button("Create a workout for this", action: create).font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+                if let create { Button("Create a workout for this", action: create).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).frame(minHeight: 44) }
             }
         }
     }

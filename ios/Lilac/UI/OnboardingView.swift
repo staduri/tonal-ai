@@ -14,61 +14,75 @@ struct OnboardingView: View {
     @State private var filled: TargetNumbers?
     @State private var setsOwn = false
     @State private var finishing = false
+    @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private var suggestion: TargetSuggestion? { draft.suggestion(averages: health?.averages, thisYear: store.today.year) }
 
     var body: some View {
         VStack(spacing: 0) {
             if step != .welcome { SetupProgress(step: step.rawValue, total: Step.allCases.count - 1) { move(-1) } }
-            switch step {
-            case .welcome: WelcomeStep(name: $draft.name) { move(1) }
-            case .health:
-                HealthStep(connected: health != nil, found: fill) { move(1) }
-            case .about:
-                SetupPage(title: "About you", detail: "Height and sex are needed for the body fat formula. Weight and birth year are only for suggesting your targets.",
-                          enabled: aboutIsReady, action: { move(1) }) {
-                    AboutSection(draft: $draft, health: health, thisYear: store.today.year)
-                }
-            case .activity:
-                SetupPage(title: "How active are you?", detail: activityDetail, next: draft.activity == nil ? "Skip" : "Continue", action: { move(1) }) {
-                    Section {
-                        ForEach(ActivityLevel.allCases, id: \.self) { level in
-                            ChoiceRow(title: level.title, detail: level.detail, on: draft.activity == level) { draft.activity = level }
-                        }
-                    }
-                }
-            case .goal:
-                SetupPage(title: "Your goal", detail: "You can change this whenever you like.", next: draft.goal == nil ? "Skip" : "Continue", enabled: draft.goalProblem == nil, action: { move(1) }) {
-                    GoalSections(draft: $draft)
-                }
-            case .targets:
-                SetupPage(title: "Your targets", detail: targetsDetail, enabled: draft.numbers.isValid, action: { move(1) }) {
-                    DailyTargetRows(numbers: $draft.numbers, sex: draft.sex, suggestion: setsOwn ? nil : suggestion)
-                    if suggestion != nil { suggestionSection }
-                }
-                .onAppear(perform: suggest)
-            case .connections:
-                SetupPage(title: "Tonal and Nuven", detail: "Skip either one and add it later in Settings.", action: { move(1) }) {
-                    Section { ConnectionRows(showsHealth: false) }
-                }
-            case .reminders:
-                SetupPage(title: "Reminders", detail: "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.",
-                          next: "Turn on reminders", enabled: !finishing, action: { finish(ask: true) }) {
-                    Section {
-                        Button("No reminders") {
-                            // They just said no, so Today doesn't bring it up. Settings still offers it.
-                            UserDefaults.standard.set(true, forKey: "notifications.noticeHidden")
-                            finish(ask: false)
-                        }
-                        .disabled(finishing)
-                    } footer: { Text("Lilac backs up weekly. Change this in Settings.") }
-                }
+            // The page that leaves and the one that arrives overlap, so they must not share the height.
+            ZStack {
+                page
+                    .id(step)
+                    .transition(still ? .opacity : .asymmetric(insertion: .offset(x: forward ? 60 : -60).combined(with: .opacity), removal: .opacity))
             }
         }
         .background(Color.canvas)
     }
 
-    private func move(_ by: Int) { withAnimation { step = Step(rawValue: step.rawValue + by) ?? step } }
+    @ViewBuilder private var page: some View {
+        switch step {
+        case .welcome: WelcomeStep(name: $draft.name) { move(1) }
+        case .health:
+            HealthStep(connected: health != nil, found: fill) { move(1) }
+        case .about:
+            SetupPage(title: "About you", detail: "Height and sex are needed for the body fat formula. Weight and birth year are only for suggesting your targets.",
+                      enabled: aboutIsReady, action: { move(1) }) {
+                AboutSection(draft: $draft, health: health, thisYear: store.today.year)
+            }
+        case .activity:
+            SetupPage(title: "How active are you?", detail: activityDetail, next: draft.activity == nil ? "Skip" : "Continue", action: { move(1) }) {
+                Section {
+                    ForEach(ActivityLevel.allCases, id: \.self) { level in
+                        ChoiceRow(title: level.title, detail: level.detail, on: draft.activity == level) { draft.activity = level }
+                    }
+                }
+            }
+        case .goal:
+            SetupPage(title: "Your goal", detail: "You can change this whenever you like.", next: draft.goal == nil ? "Skip" : "Continue", enabled: draft.goalProblem == nil, action: { move(1) }) {
+                GoalSections(draft: $draft)
+            }
+        case .targets:
+            SetupPage(title: "Your targets", detail: targetsDetail, enabled: draft.numbers.isValid, action: { move(1) }) {
+                DailyTargetRows(numbers: $draft.numbers, sex: draft.sex, suggestion: setsOwn ? nil : suggestion)
+                if suggestion != nil { suggestionSection }
+            }
+            .onAppear(perform: suggest)
+        case .connections:
+            SetupPage(title: "Tonal and Nuven", detail: "Skip either one and add it later in Settings.", action: { move(1) }) {
+                Section { ConnectionRows(showsHealth: false) }
+            }
+        case .reminders:
+            SetupPage(title: "Reminders", detail: "Workouts, walks, lunch, dinner, logging your day, measuring, and when your scale, Watch or Tonal goes quiet. Change any of them in Settings.",
+                      next: "Turn on reminders", enabled: !finishing, action: { finish(ask: true) }) {
+                Section {
+                    Button("No reminders") {
+                        // They just said no, so Today doesn't bring it up. Settings still offers it.
+                        UserDefaults.standard.set(true, forKey: "notifications.noticeHidden")
+                        finish(ask: false)
+                    }
+                    .disabled(finishing)
+                } footer: { Text("Lilac backs up weekly. Change this in Settings.") }
+            }
+        }
+    }
+
+    private func move(_ by: Int) {
+        forward = by > 0
+        withAnimation(Motion.pop) { step = Step(rawValue: step.rawValue + by) ?? step }
+    }
 
     // MARK: About, activity and goal
 
@@ -207,7 +221,7 @@ private struct ChoiceRow: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PopButton())
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
     }
@@ -221,8 +235,8 @@ private struct WelcomeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
-            Image("Mark").resizable().scaledToFit().frame(width: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
-            Text("Lilac").font(.system(size: 52, weight: .bold, design: .rounded))
+            Image("Buddy").resizable().scaledToFit().frame(height: 190).accessibilityHidden(true).popIn()
+            Text("Lilac").font(.system(size: 52, weight: .bold, design: .rounded)).popIn(1)
             Text("Your week of training and meals, and the one thing to do next.").font(.title3).foregroundStyle(Color.muted)
             Spacer()
             SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName] } onCompletion: { result in

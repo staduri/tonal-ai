@@ -39,19 +39,38 @@ struct TodayView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
-    enum Sheet: String, Identifiable { case settings, sources, connections, backups, recoveryKey, tonal, extras, measure, weigh, closeOut, build; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, sources, connections, backups, recoveryKey, tonal, extras, measure, weigh, closeOut, build, weekDone; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
+
+    /// Finished activities this week, once none are left to do. Nil before that.
+    private var weekDone: Int? {
+        let all = (0..<7).flatMap { store.day(store.today.weekStart.adding($0)).activities }
+        let done = all.count { $0.status == .done }
+        return done > 1 && all.allSatisfy { $0.status != .planned } ? done : nil
+    }
+
+    /// Once a week at most, and never on top of something else.
+    private func celebrate() async {
+        let week = store.today.weekStart.description
+        guard weekDone != nil, UserDefaults.standard.string(forKey: "weekDone.shown") != week else { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled, !Self.isCovered, weekDone != nil else { return }
+        UserDefaults.standard.set(week, forKey: "weekDone.shown")
+        show(.weekDone)
+    }
+
+    @Namespace private var zoom
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    NextUpCard(next: store.nextUp, day: today, open: { (sheetDay, opened) = (store.today, $0) }) { show($0) }
+                    NextUpCard(next: store.nextUp, day: today, open: { (sheetDay, opened) = (store.today, $0) }) { show($0) }.popIn()
                     notices
-                    if !today.meals.allSatisfy(\.items.isEmpty) || !today.activities.isEmpty { timeline }
-                    food
-                    if store.health.steps != nil || store.health.sleepHours != nil { healthFacts(store.health) }
+                    if !today.meals.allSatisfy(\.items.isEmpty) || !today.activities.isEmpty { timeline.popIn(1) }
+                    food.popIn(2)
+                    if store.health.steps != nil || store.health.sleepHours != nil { healthFacts(store.health).popIn(3) }
                 }
                 .padding(.horizontal, Space.edge)
                 .padding(.bottom, 32)
@@ -60,6 +79,7 @@ struct TodayView: View {
             .navigationTitle(store.today.weekday.name)
             .refreshable { await store.refresh() }
             .task(id: router.request) { await showRequested() }
+            .task(id: weekDone) { await celebrate() }
             .onChange(of: phase, initial: true) { if phase == .active { backup.cameForward() } }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { NavigationLink { HistoryView() } label: { Label("History", systemImage: "clock.arrow.circlepath") } }
@@ -67,7 +87,7 @@ struct TodayView: View {
                     Button("Settings", systemImage: "gearshape") { show(.settings) }
                 }
             }
-            .sheet(item: $opened) { MealSheet(day: sheetDay, slot: $0) }
+            .sheet(item: $opened) { MealSheet(day: sheetDay, slot: $0).navigationTransition(.zoom(sourceID: $0, in: zoom)) }
             .sheet(item: $sheet) { s in
                 switch s {
                 case .settings: SettingsView()
@@ -81,6 +101,7 @@ struct TodayView: View {
                 case .weigh: WeightSheet(day: sheetDay)
                 case .closeOut: CloseOutSheet(day: sheetDay)
                 case .build: BuildWorkoutsView(days: [sheetDay])
+                case .weekDone: WeekDoneView(sessions: weekDone ?? 0)
                 }
             }
         }
@@ -161,7 +182,8 @@ struct TodayView: View {
             }
             .frame(minHeight: 54).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PopButton())
+        .matchedTransitionSource(id: m.slot, in: zoom)
         .accessibilityHint("Shows the ingredients")
     }
 
@@ -235,9 +257,10 @@ struct ActivityRow: View {
                 .frame(minHeight: 54).contentShape(.rect)
             }
             .accessibilityHint(isSynced ? "Shares this activity" : isDone ? "Marks it as not done" : "Marks it as done")
-            if isDone { ShareIcon(title: activity.title, action: share) }
+            if isDone { ShareIcon(title: activity.title, action: share).transition(.scale.combined(with: .opacity)) }
         }
-        .buttonStyle(.plain)
+        .animation(Motion.pop, value: isDone)
+        .buttonStyle(PopButton())
         .sheet(item: $sharing) { ShareCardView(subject: $0) }
         .contextMenu {
             if isDone { Button("Share", systemImage: "square.and.arrow.up", action: share) }
@@ -278,6 +301,7 @@ private struct CardButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).padding(.horizontal, 16).frame(minHeight: 50).foregroundStyle(Color.lavender)
             .background(Color.card.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
+            .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
 
@@ -289,6 +313,7 @@ struct NextUpCard: View {
     var present: (TodayView.Sheet) -> Void
     @State private var checking = false
 
+    @Environment(\.accessibilityReduceMotion) private var still
     private var text: NextUpText { NextUpText(next, day: day, schedule: store.schedule) }
 
     private var mealSlot: MealSlot? {
@@ -296,6 +321,11 @@ struct NextUpCard: View {
     }
 
     var body: some View {
+        // A new card for each new thing to do; ticking one ingredient keeps the card where it is.
+        ZStack { card.id(next.key).transition(.card(still: still)) }.animation(still ? .default : Motion.pop, value: next)
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: text.symbol)
@@ -324,8 +354,8 @@ struct NextUpCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.lavenderSoft, in: .rect(cornerRadius: 26))
-        .animation(.snappy, value: next)
+        .background(LinearGradient(colors: [.lavenderSoft, .lavenderSoft.mix(with: .lavender, by: 0.14)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))
+        .lifted()
     }
 
     private var isLater: Bool {
