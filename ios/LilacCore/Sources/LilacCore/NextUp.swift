@@ -150,7 +150,7 @@ public enum NextUpEngine {
 // MARK: - Reminders
 
 public struct Reminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut, measure, stale }
+    public enum Kind: String, Sendable { case meal, activity, planWeek, closeOut, measure, stale, summary }
     public var id: String
     public var kind: Kind
     public var day: DayKey

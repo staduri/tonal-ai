@@ -14,6 +14,7 @@ private let sunday = DayKey(year: 2026, month: 3, day: 8)
     private func quietSchedule(_ change: (inout ReminderOptions) -> Void = { _ in }) -> Schedule {
         var s = Schedule(remindMeals: false, remindActivities: false, remindWeekly: false, remindCloseOut: false)
         s.options.measure = false
+        s.options.summary = false
         change(&s.options)
         return s
     }
