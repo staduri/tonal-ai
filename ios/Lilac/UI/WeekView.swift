@@ -11,6 +11,7 @@ struct WeekView: View {
     @State private var building = false
     @State private var shopping = false
     @State private var library = false
+    @State private var planning = false
     @State private var sharing: ShareSubject?
 
     private var records: [DayRecord] { start.week.map(store.day) }
@@ -22,6 +23,8 @@ struct WeekView: View {
     /// Nobody has planned anything yet, so these aren't rest days.
     private var isEmpty: Bool { !reviewed && records.allSatisfy(NextUpEngine.isEmpty) }
     private var isPast: Bool { start < store.today.weekStart }
+    /// The days "Plan my week" would cover: next week's when this one is nearly over.
+    private var planDays: [DayKey] { WeekPlanner.days(for: start, today: store.today, minute: store.minute) }
 
     var body: some View {
         NavigationStack {
@@ -67,6 +70,7 @@ struct WeekView: View {
             .sheet(isPresented: $shopping) { ShoppingListView(days: records.filter { $0.day >= store.today }) }
             .sheet(item: $editing) { EditDayView(day: $0) }
             .sheet(isPresented: $building) { BuildWorkoutsView(days: toBuild.map(\.day)) }
+            .sheet(isPresented: $planning) { PlanWeekView(week: start) }
         }
         .onAppear(perform: jump)
         .onChange(of: router.planNextWeek) { jump() }
@@ -81,23 +85,36 @@ struct WeekView: View {
 
     @ViewBuilder private var footer: some View {
         if isEmpty {
-            Text("Tap a day to add workouts, cardio, walks or meals. Then make it your usual, and it fills in every week.").font(.footnote).foregroundStyle(Color.muted)
+            planButton.buttonStyle(FilledButton())
+            Text("Lilac drafts sessions, walks and meals for you to check. Or tap a day to add things yourself.").font(.footnote).foregroundStyle(Color.muted)
         } else if !reviewed {
             Button("Looks good") {
                 store.confirmWeek(start)
                 if unbuilt > 0, TonalService.shared.isConnected { building = true }
             }
             .buttonStyle(FilledButton())
+            planButton.buttonStyle(SoftButton())
             Text("Tap a day to change its workouts or meals.").font(.footnote).foregroundStyle(Color.muted)
-        } else if unbuilt > 0 {
-            if TonalService.shared.isConnected {
+        } else {
+            if unbuilt > 0, TonalService.shared.isConnected {
                 Button("Review and send \(unbuilt) workout\(unbuilt == 1 ? "" : "s")") { building = true }.buttonStyle(SoftButton())
             }
+            planButton.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        }
+    }
+
+    private var planButton: some View {
+        Button(planDays.first?.weekStart == start ? "Plan my week" : "Plan next week", systemImage: "wand.and.stars") {
+            // Show the week that is being planned, so it's on screen when the plan is accepted.
+            start = planDays.first?.weekStart ?? start
+            planning = true
         }
     }
 
     /// Meals that differ from the usual week, so a changed day stands out.
     private func changedMeals(_ d: DayRecord) -> [String] {
+        // A planned day is new all over, so its total says more.
+        if let auto = d.autoMeals, auto.count > 2, auto.allSatisfy({ m in d.meal(m.slot)?.samePlan(as: m) == true }) { return ["\(kcal(d.planned.kcal)) of meals"] }
         let changed = d.meals.filter { m in
             !m.samePlan(as: store.usualWeek.meals.first { $0.slot == m.slot } ?? Meal(slot: m.slot, items: []))
         }
@@ -157,6 +174,7 @@ struct EditDayView: View {
     @State private var editing: PlannedActivity?
     @State private var sending: PlannedActivity?
     @State private var connecting = false
+    @State private var creating = false
 
     private var record: DayRecord { store.day(day) }
 
@@ -197,6 +215,7 @@ struct EditDayView: View {
                             ForEach([ActivityKind.hike, .row, .elliptical, .stairs, .hiit, .dance, .yoga, .pilates, .stretch, .other], content: addButton)
                         }
                     } label: { Label("Add an activity", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+                    if day >= store.today { Button("Create a Tonal workout", systemImage: "wand.and.stars") { creating = true } }
                 } footer: { if record.activities.isEmpty { Text("Nothing planned, so this is a rest day.") } }
                 Section("Meals") {
                     ForEach(record.meals) { m in
@@ -221,6 +240,7 @@ struct EditDayView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(item: $sending) { BuildWorkoutsView(days: [day], only: $0.id) }
             .sheet(isPresented: $connecting) { SignInSheet(service: .tonal) }
+            .fullScreenCover(isPresented: $creating) { WorkoutCreatorView(day: day) }
             .sheet(item: $editing) { a in
                 WorkoutEditorView(edit: WorkoutEdit(name: a.name ?? "", target: a.target, minutes: a.minutes, exercises: a.workout?.exercises ?? []),
                                   day: day, isOnTonal: a.isOnTonal) { edit in
