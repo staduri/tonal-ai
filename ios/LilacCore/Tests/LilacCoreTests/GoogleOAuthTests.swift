@@ -21,6 +21,9 @@ private func claims(aud: String = client, nonce: String = "N1", iss: String = "h
     @Test func needsARealClientID() {
         for bad in [nil, "", " ", "$(NUVEN_GOOGLE_CLIENT_ID)", ".apps.googleusercontent.com", "a b.apps.googleusercontent.com", "123"] { #expect(GoogleOAuth(clientID: bad) == nil) }
         #expect(GoogleOAuth(clientID: client)?.callbackScheme == "com.googleusercontent.apps.123-abc")
+        // The build may keep the id without Google's ending.
+        #expect(GoogleOAuth(clientID: "123-abc")?.clientID == client)
+        #expect(GoogleOAuth(clientID: "123-abc")?.callbackScheme == "com.googleusercontent.apps.123-abc")
     }
 
     @Test func everyTryHasItsOwnSecrets() throws {

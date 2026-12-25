@@ -54,6 +54,8 @@ final class Router {
     var tab = Tab.today
     /// The week the Week tab should open on, set by the planning reminder.
     var planNextWeek = false
+    /// Set by the end of setup: opens the first drafted week.
+    var planFirstWeek = false
 
     /// A sheet Today should show, asked for by a reminder.
     struct Request: Equatable { var place: ReminderPlace; var day: DayKey; var id = UUID() }
@@ -106,6 +108,7 @@ struct RootView: View {
                 OnboardingView()
             }
         }
+        .sheet(isPresented: $router.planFirstWeek) { PlanWeekView(week: PlanWeekView.first(today: store.today, minute: store.minute)) }
         .onReceive(clock) { _ in store.tick() }
         .alert("Something went wrong", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("OK") {}
