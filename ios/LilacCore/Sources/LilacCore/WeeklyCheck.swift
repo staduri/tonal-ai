@@ -51,6 +51,8 @@ public struct WeekReview: Hashable, Sendable {
     public var isUsed: Bool
     public var rewards: [WeekFact] = []
     public var warnings: [WeekFact] = []
+    /// Problems already warned about that are still there, in a few words each. For the page only.
+    public var still: [String] = []
     public var activities: [WeekActivity] = []
     public var summary: WeekSummary
     public var food: WeekFood?
@@ -84,29 +86,45 @@ public struct SummaryNote: Hashable, Sendable {
 public enum WeeklyCheck {
     static let maxRewards = 3
     static let maxWarnings = 2
-    /// How far back to look for what was already said.
-    static let memoryWeeks = 8
+    /// A problem that stays is warned about again after this many weeks.
+    static let repeatWeeks = 4
 
     // MARK: One week
 
     /// Pure and repeatable: what earlier weeks already said is worked out again from the same data, not stored.
+    /// It starts at the first saved week every time: a later start would forget how long a problem has lasted.
     /// Without trends it uses only what's in Lilac's own log.
     public static func review(_ start: DayKey, _ input: TrendInput, withTrends: Bool = true) -> WeekReview {
         let start = start.weekStart
         let firstSaved = input.days.keys.min()?.weekStart ?? start
         var said: [String: Memory] = [:]
         var found = Findings()
+        /// For how many weeks in a row each problem has been there.
+        var runs: [String: Int] = [:]
         var picked: (rewards: [WeekFact], warnings: [WeekFact]) = ([], [])
-        var week = min(start, max(firstSaved, start.adding(-7 * memoryWeeks)))
+        var still: [String] = []
+        let trendHistory = withTrends ? input.forEarlierWarnings : input
+        var week = min(start, firstSaved)
         while week <= start {
-            found = findings(week, input, withTrends: withTrends)
-            let new = found.all.filter { c in
-                guard !c.repeats, let last = said[c.fact.id] else { return true }
-                return last.clearWeeks >= c.clearWeeks || c.severity >= last.severity + c.step
+            found = findings(week, week == start ? input : trendHistory, withTrends: withTrends)
+            let problems = found.all.filter { !$0.isReward }
+            runs = Dictionary(uniqueKeysWithValues: problems.map { ($0.fact.id, (runs[$0.fact.id] ?? 0) + 1) })
+            for id in said.keys { said[id]?.weeks += 1 }
+            let new = found.all.compactMap { c -> Candidate? in
+                guard !c.repeats, let last = said[c.fact.id] else { return c }
+                let run = runs[c.fact.id] ?? 1
+                if !c.isReward, last.weeks >= repeatWeeks {
+                    var c = c
+                    if run > 1, let text = c.lasting?(run) { (c.fact.text, c.fact.detail) = (text, c.lastingDetail) }
+                    return c
+                }
+                return last.clearWeeks >= c.clearWeeks || c.severity >= last.severity + c.step ? c : nil
             }
             let rewards = new.filter { $0.isReward }.prefix(maxRewards)
             // The clearest first; a sort by severity alone could swap equal ones.
             let warnings = new.filter { !$0.isReward }.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map(\.element).prefix(maxWarnings)
+            let shown = Set(warnings.map(\.fact.id))
+            still = problems.filter { said[$0.fact.id] != nil && !shown.contains($0.fact.id) }.compactMap(\.still)
             let present = Set(found.all.map(\.fact.id))
             for id in said.keys {
                 if present.contains(id) { said[id]?.clearWeeks = 0 } else if !found.unknown.contains(id) { said[id]?.clearWeeks += 1 }
@@ -120,6 +138,7 @@ public enum WeeklyCheck {
         let records = days(start, input, through: asOf)
         var out = WeekReview(start: start, isOver: input.today > start.adding(6), isUsed: records.contains(where: isUsed), summary: summary(days: days(start, input), today: asOf))
         (out.rewards, out.warnings) = picked
+        out.still = still
         out.activities = activities(days(start, input), input)
         out.food = food(records, asOf: asOf)
         out.weight = weight(start, through: min(asOf, start.adding(6)), input)
@@ -156,7 +175,8 @@ public enum WeeklyCheck {
 
     // MARK: Finding things to say
 
-    private struct Memory { var severity: Double, clearWeeks = 0 }
+    /// `weeks` is how long ago it was said.
+    private struct Memory { var severity: Double, clearWeeks = 0, weeks = 0 }
 
     private struct Candidate {
         var fact: WeekFact
@@ -168,6 +188,10 @@ public enum WeeklyCheck {
         var clearWeeks = 1
         /// Doing this week's plan is this week's news every time.
         var repeats = false
+        /// The same problem in a week between two warnings, and once it has lasted this many weeks.
+        var still: String?
+        var lasting: ((Int) -> String)?
+        var lastingDetail: String?
     }
 
     private struct Findings {
@@ -197,7 +221,7 @@ public enum WeeklyCheck {
         let week = days(start, input)
         addSessions(&out, start, week, asOf: asOf, canWarn: canWarn, input)
         if withTrends { addTrends(&out, asOf: asOf, end: end, canWarn: canWarn, input) }
-        addFood(&out, week, asOf: asOf, canWarn: canWarn, input.profile.target)
+        addFood(&out, start, week, asOf: asOf, canWarn: canWarn, input)
         return out
     }
 
@@ -267,15 +291,20 @@ public enum WeeklyCheck {
             let text = g.done == 0 ? "No \(g.noun(2)) logged\(soFar), \(g.planned) planned" : "\(g.done) of \(g.planned) planned \(g.noun(g.planned)) logged\(soFar)"
             let last = earlier.first { $0.id == id }?.done ?? 0
             let tip = last > g.done && last < g.planned ? "You did \(last) the week before. Planning \(last) may fit better." : nil
-            out.all.append(Candidate(fact: WeekFact(id: topic, text: text, tip: tip), isReward: false, severity: 1 - Double(g.done) / Double(g.planned), step: 0.25))
+            // Weeks of a run can hold different kinds of cardio.
+            let what = id == "strength" ? "strength sessions" : id == "walk" ? "dog walks" : "cardio sessions"
+            out.all.append(Candidate(fact: WeekFact(id: topic, text: text, tip: tip), isReward: false, severity: 1 - Double(g.done) / Double(g.planned), step: 0.25,
+                                     still: "You're still logging half or fewer of your planned \(what)",
+                                     lasting: { "You've logged half or fewer of your planned \(what) for \($0) weeks" }, lastingDetail: text + "."))
         }
     }
 
-    private static func addFood(_ out: inout Findings, _ week: [DayRecord], asOf: DayKey, canWarn: Bool, _ target: Macros) {
+    private static func addFood(_ out: inout Findings, _ start: DayKey, _ week: [DayRecord], asOf: DayKey, canWarn: Bool, _ input: TrendInput) {
+        let target = input.profile.target
         let topic = "protein.low", days = counted(week, asOf: asOf), goal = target.protein.rounded()
         guard days.count >= 4, goal > 0, target.kcal > 0, let food = food(week, asOf: asOf) else { out.unknown.insert(topic); return }
         // Matches the count of logged days on the page unless some had to be left out.
-        let word = days.count == week.count(where: { $0.day <= asOf && WeekSummary.isLogged($0) }) ? "logged days" : "days with complete numbers"
+        let word = days.count == week.count(where: { $0.day <= asOf && WeekSummary.hasFoodLogged($0) }) ? "logged days" : "days with complete numbers"
         let share = food.average.protein / goal
         let under = days.count { $0.eaten.protein.rounded() < goal }, met = days.count - under
         let numbers = "\(food.average.protein.whole) g a day on average. Your target is \(goal.whole) g."
@@ -292,7 +321,12 @@ public enum WeeklyCheck {
         let unknown = days.contains { $0.meals.contains { $0.items.contains { $0.macrosUnknown == true } } }
         let tip = planned > 0 && planned < 0.9 * goal && !unknown ? "Your planned meals come to about \(planned.whole) g a day, so adding protein to one usual meal would help." : nil
         out.all.append(Candidate(fact: WeekFact(id: topic, text: "Protein was under your target on \(under == days.count ? "all \(under)" : "\(under) of \(days.count)") \(word)", detail: numbers, tip: tip),
-                                 isReward: false, severity: 1 - share, step: 0.1))
+                                 isReward: false, severity: 1 - share, step: 0.1, still: "Protein is still under your target",
+                                 lasting: { weeks in
+                                     let run = (0..<weeks).flatMap { Self.days(start.adding(-7 * $0), input) }
+                                     let average = Self.food(run, asOf: asOf)?.average.protein ?? food.average.protein
+                                     return "Protein has been under your target for \(weeks) weeks, about \(average.whole) of \(goal.whole) g a day"
+                                 }))
     }
 
     private static func addTrends(_ out: inout Findings, asOf: DayKey, end: DayKey, canWarn: Bool, _ input: TrendInput) {
@@ -309,12 +343,12 @@ public enum WeeklyCheck {
             if case .notEnough = f.outcome { out.unknown.formUnion([up, down]) }
             guard case let .changed(c) = f.outcome else { continue }
             let good: Bool
-            var text = f.sentence
+            var state = "\(c.isHigher ? "higher" : "lower") than usual"
             switch f.metric.id {
             case TrendMetric.weight.id, TrendMetric.bodyFat.id:
                 guard let goal = f.goal else { continue }
                 good = goal == .closer
-                text = "Your \(f.metric.subject) is \(good ? "closer to" : "further from") your goal than before"
+                state = "\(good ? "closer to" : "further from") your goal than before"
             case TrendMetric.restingHeartRate.id: good = !c.isHigher
             case TrendMetric.steps.id, TrendMetric.vo2Max.id: good = c.isHigher
             case TrendMetric.sleep.id:
@@ -326,7 +360,9 @@ public enum WeeklyCheck {
             }
             guard good || canWarn else { continue }
             let detail = "\(f.metric.text(c.recent)) on average over \(f.metric.rule.recentWeeks) weeks, \(f.metric.text(c.earlier)) before that."
-            out.all.append(Candidate(fact: WeekFact(id: good ? up : down, text: text, detail: detail), isReward: good, clearWeeks: 4))
+            let subject = "Your \(f.metric.subject) \(f.metric.plural ? "are" : "is")"
+            out.all.append(Candidate(fact: WeekFact(id: good ? up : down, text: "\(subject) \(state)", detail: detail), isReward: good, clearWeeks: 4,
+                                     still: "\(subject) still \(state)", lasting: { "\(subject) \(state), \($0) weeks running" }, lastingDetail: detail))
         }
     }
 
@@ -384,6 +420,20 @@ public enum WeeklyCheck {
             add("Protein a day", "\(a.average.protein.whole) g", "\(b.average.protein.whole) g")
         }
         if let a = weight(old, through: oldLast, input), let b = weight(start, through: last, input) { add("Average weight", a.text, b.text) }
+        return out
+    }
+}
+
+private extension TrendInput {
+    /// Only what a trend warning can be about, so going back over every earlier week stays quick.
+    var forEarlierWarnings: TrendInput {
+        var out = self
+        out.leanMass = []
+        out.readings.heartRateVariability = []
+        out.readings.activeEnergy = []
+        out.readings.exercise = []
+        out.readings.workouts = []
+        out.measurements = measurements.filter { $0.weightKg != nil }
         return out
     }
 }

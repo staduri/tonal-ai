@@ -292,6 +292,13 @@ final class AppStore {
         await publish()
     }
 
+    /// Only Apple Health, so a weigh-in shows up without waiting for Tonal.
+    func readHealth() async {
+        health = await HealthService.shared.snapshot(from: today.weekStart.adding(-7), today: today, keeping: health)
+        healthLoaded = health.answered
+        scheduleFollowUp()
+    }
+
     // MARK: Files
 
     func archive() -> Archive {

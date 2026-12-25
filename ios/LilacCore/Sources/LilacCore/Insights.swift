@@ -32,6 +32,17 @@ public enum Trend {
         return zip(xs, ys).map { ($0 - mx) * ($1 - my) }.reduce(0, +) / varX * 7
     }
 
+    /// Too small a pace to name a direction or a date from.
+    static let steadyPace = 0.1
+
+    /// The pace in words, with the day the goal is reached only when there is a real pace towards it.
+    public static func pace(_ perWeek: Double, current: Double, goal: Double?, from today: DayKey) -> String {
+        guard abs(perWeek) >= steadyPace else { return "About steady over the last 4 weeks." }
+        let rate = "\(perWeek < 0 ? "Down" : "Up") \(abs(perWeek).formatted(.number.precision(.fractionLength(1)))) kg a week."
+        guard let goal, let day = arrival(current: current, goal: goal, perWeek: perWeek, from: today) else { return rate }
+        return "\(rate) At this pace you reach \(goal.formatted()) kg around \(day.date().formatted(.dateTime.month(.wide).year()))."
+    }
+
     /// The day the goal is reached at the current pace, when that pace heads there within two years.
     public static func arrival(current: Double, goal: Double, perWeek: Double, from today: DayKey) -> DayKey? {
         let weeks = (goal - current) / perWeek
@@ -53,6 +64,12 @@ public struct WeekSummary: Hashable, Sendable {
     public var otherPlanned = 0
     public var otherDone = 0
     public var elapsedDays = 0
+    /// Days with any food logged, extras included.
+    public var foodDays = 0
+    /// Days food could have been logged on. Today joins once something is.
+    public var foodDaysElapsed = 0
+    /// Any food planned or logged this week.
+    public var hasFood = false
     public var averageKcal: Double?
     public var averageProtein: Double?
     public var extrasKcal = 0.0
@@ -78,6 +95,9 @@ public struct WeekSummary: Hashable, Sendable {
                 }
             }
         }
+        hasFood = days.contains { d in Self.hasFoodLogged(d) || d.meals.contains { !$0.items.isEmpty } }
+        foodDays = elapsed.count(where: Self.hasFoodLogged)
+        foodDaysElapsed = elapsed.count { $0.day < today || Self.hasFoodLogged($0) }
         let logged = elapsed.filter(Self.isLogged)
         loggedDays = logged.count
         if !logged.isEmpty {
@@ -87,6 +107,15 @@ public struct WeekSummary: Hashable, Sendable {
         extrasKcal = elapsed.flatMap(\.extras).map(\.macros.kcal).reduce(0, +)
     }
 
+    /// "5 of 6". Nil when there is no food to log this week, or no day to have logged it on yet.
+    public var foodDaysText: String? { hasFood && foodDaysElapsed > 0 ? "\(foodDays) of \(foodDaysElapsed)" : nil }
+
+    /// Something a shared card could show.
+    public var isWorthSharing: Bool { sessionsDone + cardioDone + walksDone + otherDone + loggedDays > 0 }
+
+    static func hasFoodLogged(_ d: DayRecord) -> Bool { !d.extras.isEmpty || d.meals.contains(where: \.hasAnyCheck) }
+
+    /// Enough logged for the day's total to mean something.
     public static func isLogged(_ d: DayRecord) -> Bool {
         let meals = d.meals.filter { !$0.items.isEmpty }
         return !meals.isEmpty && meals.allSatisfy { $0.skipped || $0.hasAnyCheck || d.closed }

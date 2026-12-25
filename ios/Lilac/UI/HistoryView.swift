@@ -7,7 +7,7 @@ struct HistoryLink: View {
         NavigationLink { HistoryView() } label: {
             Card {
                 HStack(spacing: 14) {
-                    Image(systemName: "calendar").font(.title3).foregroundStyle(Color.lavender).accessibilityHidden(true)
+                    Image(systemName: "clock.arrow.circlepath").font(.title3).foregroundStyle(Color.lavender).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("History").font(.headline).foregroundStyle(Color.ink)
                         Text("Look back at any day, or search").font(.footnote).foregroundStyle(Color.muted)
@@ -323,7 +323,7 @@ private struct HistoryList: View {
 /// Everything known about one day. Changes go through the same editors the other tabs use.
 struct HistoryDayView: View {
     private enum Sheet: Identifiable {
-        case activities, meal(MealSlot), extras, checkIn, measurement(BodyMeasurement)
+        case activities, meal(MealSlot), extras, checkIn, measurement(BodyMeasurement), share(PlannedActivity)
         var id: String {
             switch self {
             case .activities: "activities"
@@ -331,6 +331,7 @@ struct HistoryDayView: View {
             case .extras: "extras"
             case .checkIn: "checkIn"
             case .measurement(let m): m.id.uuidString
+            case .share(let a): "share \(a.id)"
             }
         }
     }
@@ -372,6 +373,7 @@ struct HistoryDayView: View {
             case .extras: ExtrasSheet(day: day)
             case .checkIn: CloseOutSheet(day: day)
             case .measurement(let m): MeasureSheet(existing: m)
+            case .share(let a): ShareCardView(subject: .activity(a, day))
             }
         }
         .task(id: needsNumbers) {
@@ -402,14 +404,18 @@ struct HistoryDayView: View {
                     if record.activities.isEmpty { Text("None").foregroundStyle(Color.muted) }
                     ForEach(record.activities) { a in
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: a.kind.symbol).foregroundStyle(a.status == .done ? Color.lavender : Color.muted).accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(a.title)
-                                    Text(detail(a)).font(.footnote).foregroundStyle(Color.muted)
+                            HStack(spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Image(systemName: a.kind.symbol).foregroundStyle(a.status == .done ? Color.lavender : Color.muted).accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(a.title)
+                                        Text(detail(a)).font(.footnote).foregroundStyle(Color.muted)
+                                    }
                                 }
+                                .accessibilityElement(children: .combine)
+                                Spacer(minLength: 0)
+                                if a.status == .done { ShareIcon(title: a.title) { sheet = .share(a) } }
                             }
-                            .accessibilityElement(children: .combine)
                             if let w = a.workout, !w.exercises.isEmpty {
                                 DisclosureGroup("Workout as built") {
                                     VStack(spacing: 10) { ForEach(w.exercises) { ExerciseLine(pick: $0) } }.padding(.top, 8)
@@ -480,7 +486,7 @@ struct HistoryDayView: View {
                             Text(m.title ?? m.slot.name).font(.subheadline.weight(.semibold))
                             if eaten.isEmpty { Text(m.skipped ? "Skipped" : "Nothing logged").font(.subheadline).foregroundStyle(Color.muted) }
                             ForEach(eaten) { item in
-                                row(item.name, amount(item.eaten ?? 0, item.unit), item.macrosUnknown == true ? "calories unknown" : kcal(item.eatenMacros.kcal))
+                                row(item.name, amount(item.eaten ?? 0, item.unit), item.macrosUnknown == true ? "calories unknown" : kcal(item.eatenMacros.kcal) + (item.estimated == true ? ", estimate" : ""))
                             }
                         }
                     }

@@ -104,8 +104,8 @@ private let after = DayKey(year: 2026, month: 3, day: 9)
         #expect(warns([low(0, 120), low(1, 150), low(2, 120)]) == [true, false, true])
         // A week without data isn't a good week.
         #expect(warns([low(0, 120), week(monday.adding(7), protein: nil), low(2, 120)]) == [true, false, false])
-        // It stays quiet however long it lasts.
-        #expect(warns((0..<14).map { low($0, 120) }).filter { $0 }.count == 1)
+        // One that stays comes back every fourth week, however long it lasts.
+        #expect(warns((0..<14).map { low($0, 120) }).enumerated().filter(\.element).map(\.offset) == [0, 4, 8, 12])
     }
 
     @Test func neverMoreThanAFew() {

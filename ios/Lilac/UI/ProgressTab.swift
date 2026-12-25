@@ -6,6 +6,7 @@ struct ProgressTab: View {
     @Environment(AppStore.self) private var store
     @State private var measuring: BodyMeasurement?
     @State private var adding = false
+    @State private var showsAll = false
     @State private var range = 90
     @State private var sharing: ShareSubject?
     @State private var router = Router.shared
@@ -92,11 +93,7 @@ struct ProgressTab: View {
 
     private func pace(_ now: BodyPoint) -> String {
         guard let perWeek = Trend.perWeek(weights, asOf: store.today) else { return "7-day average. A pace shows after a few weigh-ins over two weeks." }
-        let rate = "\(perWeek < 0 ? "Down" : "Up") \(abs(perWeek).formatted(.number.precision(.fractionLength(1)))) kg a week"
-        if let g = store.profile.goalWeightKg, let day = Trend.arrival(current: now.value, goal: g, perWeek: perWeek, from: store.today) {
-            return "\(rate). At this pace you reach \(g.formatted()) kg around \(day.date().formatted(.dateTime.month(.wide).year()))."
-        }
-        return rate + "."
+        return Trend.pace(perWeek, current: now.value, goal: store.profile.goalWeightKg, from: store.today)
     }
 
     @ViewBuilder private var energyCard: some View {
@@ -155,7 +152,7 @@ struct ProgressTab: View {
             HStack {
                 SectionTitle("This week")
                 Spacer()
-                if s.sessionsDone + s.cardioDone + s.walksDone + s.loggedDays > 0 {
+                if s.isWorthSharing {
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = .week(store.today.weekStart) }.font(.subheadline.weight(.semibold))
                 }
             }
@@ -167,8 +164,8 @@ struct ProgressTab: View {
                     if s.cardioPlanned > 0 { line("Cardio", "\(s.cardioDone) of \(s.cardioPlanned)") }
                     if s.walksPlanned > 0 { line("Dog walks", "\(s.walksDone) of \(s.walksPlanned)") }
                     if s.otherPlanned > 0 { line("Other activities", "\(s.otherDone) of \(s.otherPlanned)") }
-                    line("Days logged", "\(s.loggedDays) of \(s.elapsedDays)")
-                    if let k = s.averageKcal, let p = s.averageProtein { line("Average on logged days", "\(kcal(k)), \(Int(p)) g protein") }
+                    if let days = s.foodDaysText { line("Days with food logged", days) }
+                    if let k = s.averageKcal, let p = s.averageProtein { line("Average on fully logged days", "\(kcal(k)), \(Int(p)) g protein") }
                     if s.extrasKcal > 0 { line("Extras", kcal(s.extrasKcal)) }
                     Divider()
                     Button { router.summary = .init(week: store.today.weekStart) } label: {
@@ -190,14 +187,16 @@ struct ProgressTab: View {
     }
 
     private var measurementsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // Newest first. The photos sit below, so a long list stays folded.
+        let shown = showsAll ? store.measurements : Array(store.measurements.prefix(4))
+        return VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Measurements")
             if store.measurements.isEmpty {
                 Button("Add your first measurements", systemImage: "plus") { adding = true }.buttonStyle(SoftButton())
             } else {
                 Card {
                     VStack(spacing: 0) {
-                        ForEach(store.measurements) { m in
+                        ForEach(shown) { m in
                             Button { measuring = m } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -212,12 +211,51 @@ struct ProgressTab: View {
                                 .frame(minHeight: 52).contentShape(.rect)
                             }
                             .buttonStyle(.plain)
-                            if m.id != store.measurements.last?.id { Divider() }
+                            if m.id != shown.last?.id { Divider() }
+                        }
+                        if store.measurements.count > 4 {
+                            Divider()
+                            Button(showsAll ? "Show fewer" : "Show all \(store.measurements.count)") { showsAll.toggle() }
+                                .foregroundStyle(Color.lavender).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// Only the weight, for the morning card when Apple Health has no new reading.
+struct WeightSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("health.asked") private var healthAsked = false
+    var day: DayKey
+    @State private var weight: Double?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { OptionalNumber(title: "Weight", unit: "kg", value: $weight) } footer: {
+                    if healthAsked { Text("Apple Health has no new weigh-in yet. If your scale's app adds one later, that one is used.") }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Color.canvas)
+            .navigationTitle(day == store.today ? "Your weight" : "Weight, \(day.brief)").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!(weight.map { (20...400).contains($0) } ?? false)) }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func save() {
+        // Joins what was already measured that day.
+        var m = store.measurements.first { $0.day == day } ?? BodyMeasurement(day: day)
+        m.weightKg = weight
+        store.setMeasurement(m)
+        dismiss()
     }
 }
 

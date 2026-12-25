@@ -11,6 +11,7 @@ struct WeeklySummaryView: View {
     @State private var suggestions: [DayKey: AI.Review] = [:]
     @State private var asking = false
     @State private var problem: String?
+    @State private var sharing: ShareSubject?
 
     init(week: DayKey) { _week = State(initialValue: week.weekStart) }
 
@@ -35,7 +36,14 @@ struct WeeklySummaryView: View {
         .background(Color.canvas)
         .navigationTitle("Weekly summary")
         .navigationBarTitleDisplayMode(.inline)
-        // A share button for `review` belongs in this screen's toolbar, top right.
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let review, review.start == week, review.summary.isWorthSharing {
+                    Button("Share this week", systemImage: "square.and.arrow.up") { sharing = .week(week) }
+                }
+            }
+        }
+        .sheet(item: $sharing) { ShareCardView(subject: $0) }
         .task(id: LoadKey(today: store.today, active: phase == .active)) {
             if phase == .active { await health.load(today: store.today) }
         }
@@ -81,12 +89,14 @@ struct WeeklySummaryView: View {
     @ViewBuilder private func content(_ r: WeekReview) -> some View {
         if !r.rewards.isEmpty { facts("Went well", r.rewards, "checkmark.circle.fill", .lavender) }
         if !r.warnings.isEmpty { facts("Worth a look", r.warnings, "exclamationmark.circle.fill", .honey) }
-        if r.rewards.isEmpty, r.warnings.isEmpty, health.finished {
+        if !r.still.isEmpty {
+            Card { Text(r.still.joined(separator: ". ") + ".").foregroundStyle(Color.muted) }
+        } else if r.rewards.isEmpty, r.warnings.isEmpty, health.finished {
             Card { Text(!r.isUsed ? (r.isOver ? "Nothing was logged this week." : "Nothing logged yet this week.") : r.isOver ? "Nothing new stood out this week." : "Nothing new stands out so far.").foregroundStyle(Color.muted) }
         }
         if !r.activities.isEmpty { activity(r) }
         // Someone who only tracks workouts shouldn't read "0 of 7".
-        if r.summary.loggedDays > 0 || r.summary.extrasKcal > 0 { food(r) }
+        if r.summary.foodDays > 0 { food(r) }
         if r.weight != nil || !r.trends.isEmpty { body(r) }
         if !r.changes.isEmpty { comparison(r) }
         suggestion(r)
@@ -118,7 +128,8 @@ struct WeeklySummaryView: View {
     private func activity(_ r: WeekReview) -> some View {
         section("Activity") {
             ForEach(r.activities) { a in
-                line(a.kind.name, "\(a.done) of \(a.planned)", note: [a.minutes.map { "\($0.formatted()) min" }, a.untimed > 0 ? "\(a.untimed) without a recorded time" : nil].compactMap { $0 }.joined(separator: ", "))
+                // Untimed ones matter only beside minutes that would otherwise look complete.
+                line(a.kind.name, "\(a.done) of \(a.planned)", note: [a.minutes.map { "\($0.formatted()) min" }, a.minutes != nil && a.untimed > 0 ? "\(a.untimed) without a recorded time" : nil].compactMap { $0 }.joined(separator: ", "))
             }
         }
     }
@@ -126,14 +137,14 @@ struct WeeklySummaryView: View {
     private func food(_ r: WeekReview) -> some View {
         let s = r.summary, target = store.profile.target
         return section("Food") {
-            line("Days logged", "\(s.loggedDays) of \(s.elapsedDays)")
+            if let days = s.foodDaysText { line("Days with food logged", days) }
             if let f = r.food {
                 line("Calories a day", kcal(f.average.kcal), note: "Target \(kcal(target.kcal))")
                 line("Protein a day", "\(Int(f.average.protein.rounded())) g", note: "Target \(Int(target.protein.rounded())) g")
             }
             if s.extrasKcal > 0 { line("Extras, in total", kcal(s.extrasKcal)) }
             if let f = r.food {
-                Text((f.days < s.loggedDays ? "Averages use the \(f.days) logged \(f.days == 1 ? "day that is" : "days that are") finished and have calories for everything eaten." : "Averages use logged days only.")
+                Text((f.days < s.foodDays ? "Averages use only the \(f.days) finished \(f.days == 1 ? "day" : "days") with every meal logged or skipped and all calories known." : "Averages use logged days only.")
                      + (r.start < store.today.weekStart ? " Targets are the ones you have now." : ""))
                     .font(.footnote).foregroundStyle(Color.muted)
             }
