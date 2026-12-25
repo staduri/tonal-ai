@@ -240,6 +240,42 @@ private struct Refused: Error {}
         #expect(out.map(\.day) == [7, 9, 14, 16].map(monday.adding))
         #expect(out[0].activities.map(\.plan) == usual.activities(on: .monday).map(\.plan) && out[1].activities.isEmpty)
     }
+
+    @Test func stoppingKeepsAWalkAlreadyTicked() throws {
+        var days = saved(try program().placed(from: monday, today: monday, days: [:], usual: usual))
+        days[monday]!.activities[1].status = .done
+        let walk = days[monday]!.activities[1]
+        let out = TonalProgram.removed("p", today: monday, days: days, usual: usual)
+        #expect(out[0].day == monday && out[0].activities.map(\.kind) == [.strength, .walk] && out[0].activities[1] == walk)
+        #expect(out[0].activities[0].programID == nil && out[0].activities[0].workout == nil)
+    }
+}
+
+@Suite struct PlacedDraftTests {
+    private func placed() -> (CreatorDraft, PlannedActivity) {
+        var d = CreatorDraft()
+        d.workout = WorkoutCuration(name: "Mine", exercises: [pick("Back 0")])
+        var day = DayRecord(day: monday, meals: [], activities: [])
+        d.placed = day.place(d.edit!, on: nil)
+        d.placedAs = day.activities[0]
+        return (d, day.activities[0])
+    }
+
+    @Test func anEditOnTheDayWins() {
+        var (d, there) = placed()
+        let before = d
+        d.follow(there)
+        #expect(d == before && !d.isAheadOfDay)
+        there.apply(WorkoutEdit(name: "Mine", target: there.target, minutes: 25, exercises: [pick("Back 1")]))
+        d.follow(there)
+        #expect(d.edit?.exercises == there.workout?.exercises && d.edit?.minutes == 25 && !d.isAheadOfDay)
+    }
+
+    @Test func aChangeInTheDraftIsNoticed() {
+        var (d, _) = placed()
+        d.workout?.exercises[0].sets += 1
+        #expect(d.isAheadOfDay)
+    }
 }
 
 // MARK: Creating

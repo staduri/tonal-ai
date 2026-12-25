@@ -201,22 +201,28 @@ private struct RecoverySection: View {
     var body: some View {
         // Read again after a backup, which may have made the key.
         let _ = backup.lastSuccess
+        let copies = backup.safetyCopies
         Section("Restore") {
             RestoreButton()
-            if backup.canUndoRestore { Button("Undo the last restore", action: undo).disabled(undoing) }
+            if !copies.isEmpty {
+                Menu("Undo a restore") {
+                    ForEach(copies) { c in Button("Data from before \(c.date.formatted(date: .abbreviated, time: .shortened))") { undo(c) } }
+                }
+                .disabled(undoing)
+            }
             if backup.savedKey != nil { Button("Show recovery key") { showKey = true } }
         }
         .sheet(isPresented: $showKey) { RecoveryKeySheet() }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
     }
 
-    private func undo() {
+    private func undo(_ copy: BackupService.SafetyCopy) {
         undoing = true
         Task {
             defer { undoing = false }
             do {
-                try await backup.undoRestore()
-                message = "Your earlier data is back. Undo again to return to the backup."
+                try await backup.undoRestore(copy)
+                message = "Your earlier data is back. What was here just now is under Undo a restore too."
             } catch { message = error.localizedDescription }
         }
     }

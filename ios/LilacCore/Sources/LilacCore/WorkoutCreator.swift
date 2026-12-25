@@ -321,7 +321,25 @@ public struct CreatorDraft: Codable, Hashable, Sendable {
     /// The day chosen for it, and the session it became once it was placed. Sending again uses that session.
     public var day: DayKey?
     public var placed: UUID?
+    /// That session as it was put there, to notice changes made to either one since.
+    public var placedAs: PlannedActivity?
     public init() {}
+
+    /// Changed here after it was put on its day.
+    public var isAheadOfDay: Bool {
+        guard let placedAs, let edit else { return false }
+        var next = placedAs
+        next.apply(edit)
+        return !next.sameWorkout(as: placedAs)
+    }
+
+    /// Takes over changes made to the session on its own day, so sending from here never undoes them.
+    public mutating func follow(_ there: PlannedActivity) {
+        guard let placedAs, !there.sameWorkout(as: placedAs), let new = there.workout?.exercises, !new.isEmpty else { return }
+        workout = WorkoutCuration(name: there.name ?? "", exercises: new)
+        (wish.minutes, wish.style, sourceID, step) = (there.minutes, there.target.style, there.workout?.sourceID, .finish)
+        self.placedAs = there
+    }
 
     public var isEmpty: Bool { step == .describe && wish.text.isEmpty && workout == nil }
 
@@ -348,6 +366,12 @@ public struct CreatorDraft: Codable, Hashable, Sendable {
         return WorkoutEdit(name: String(workout.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)),
                            target: own.isEmpty ? wish.target : WorkoutTarget(muscles: own, style: wish.style),
                            minutes: wish.minutes, exercises: workout.exercises, sourceID: sourceID)
+    }
+}
+
+private extension PlannedActivity {
+    func sameWorkout(as other: PlannedActivity) -> Bool {
+        name == other.name && minutes == other.minutes && target == other.target && workout?.exercises.regrouped() == other.workout?.exercises.regrouped()
     }
 }
 

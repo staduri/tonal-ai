@@ -41,3 +41,7 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-24 | How do people from the first setup set activity and goal? | A link at the top of the planner's questions | main session |
 | 2026-12-24 | Join a Tonal program from Lilac? | No known way, so "Follow in Lilac" or "Join in the Tonal app". Never guess a write | lilac-engineer |
 | 2026-12-24 | Ship Claude instead of DeepSeek? | No. It would need its own paid key with the same exposure | main session |
+| 2026-12-24 | Creating a workout on a day just swapped in a draft? | Not until the week is used. The creator works on the saved day, which doesn't have the swap | main session, after the engineer's review |
+| 2026-12-24 | The creator's draft and the day's workout differ? | The day's version wins | main session, after the engineer's review |
+| 2026-12-24 | How strict is an allergy? | Any food named in it is left out, even if that leaves out too much | main session, after the engineer's review |
+| 2026-12-24 | How many copies from before a restore are kept? | The last 10, listed by date | main session, after the engineer's review |

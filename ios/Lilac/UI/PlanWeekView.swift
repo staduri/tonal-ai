@@ -233,7 +233,7 @@ final class WeekPlan {
     func setSession(_ kind: ActivityKind?, focus: Focus? = nil, on day: DayKey) { if draft != nil { planner?.setSession(kind, focus: focus, on: day, in: &draft!) } }
 
     /// The workout creator saves onto the real day, so the draft has to follow it.
-    func catchUp(_ day: DayKey) { edit(day) { $0.rebase(on: store.day(day), usual: store.usualWeek) } }
+    func catchUp(_ day: DayKey) { draft?.catchUp(on: store.day(day), usual: store.usualWeek) }
 
     // MARK: Accepting
 
@@ -241,7 +241,7 @@ final class WeekPlan {
         guard step == .draft, !isFinished, let draft, busy.isEmpty else { return }
         let earlier = store.problem
         store.problem = nil
-        let skipped = store.applyPlan(draft.changes, week: draft.week)
+        let skipped = store.applyPlan(draft.changes, together: draft.links, week: draft.week)
         let failed = store.problem
         store.problem = earlier
         if let problem = failed {
@@ -255,7 +255,7 @@ final class WeekPlan {
 
     /// Back to the days that were left out, on top of what they hold now.
     func reviewSkipped(_ skipped: [DayKey]) {
-        draft?.days.removeAll { !skipped.contains($0.id) || $0.id < store.today }
+        draft?.keep { skipped.contains($0) && $0 >= store.today }
         for day in skipped { catchUp(day) }
         (note, problem) = (nil, nil)
         if draft?.changes.isEmpty ?? true { isFinished = true } else { step = .draft }
@@ -387,7 +387,9 @@ private struct PlanDayCard: View {
                     if plan.busy.contains(day.id) { ProgressView().accessibilityLabel("Choosing other meals") } else { PlanDayMenu(plan: plan, day: day) }
                 }
                 if day.now.activities.isEmpty { Text("Rest day").foregroundStyle(Color.muted) }
-                ForEach(day.now.activities) { a in PlanActivityRow(activity: a, create: a.kind == .strength && a.status == .planned && a.workout == nil ? create : nil) }
+                ForEach(day.now.activities) { a in PlanActivityRow(activity: a, create: a.kind == .strength && a.status == .planned && a.workout == nil && day.linked.isEmpty ? create : nil) }
+                // The creator works on the saved day, which doesn't have the swap yet.
+                if !day.linked.isEmpty { Text("Swapped. Use this week first, then create workouts from Week.").font(.footnote).foregroundStyle(Color.muted) }
                 if !day.now.meals.allSatisfy(\.items.isEmpty) {
                     Divider()
                     ForEach(day.now.meals.filter { !$0.items.isEmpty }) { PlanMealRow(meal: $0) }

@@ -19,8 +19,14 @@ enum CreatorDraftFile {
             if let day { d.day = day }
             return d
         }
-        if there.activity.isOnTonal || there.activity.status != .planned { return CreatorDraft() }
-        if let day, there.day != day, !there.activity.isUnsettled { return CreatorDraft() }
+        if there.activity.isOnTonal || there.activity.status != .planned {
+            guard d.isAheadOfDay else { return CreatorDraft() }
+            // That one is finished, so what was changed since becomes a workout of its own.
+            (d.placed, d.placedAs, d.day) = (nil, nil, day)
+            return d
+        }
+        if let day, there.day != day, !there.activity.isUnsettled, !d.isAheadOfDay { return CreatorDraft() }
+        d.follow(there.activity)
         return d
     }
 
@@ -742,7 +748,7 @@ private struct FinishStep: View {
             return nil
         }
         var now = draft
-        (now.day, now.placed) = (day, id)
+        (now.day, now.placed, now.placedAs) = (day, id, store.session(id)?.activity)
         draft = now
         // Now, not on the next redraw: a second try after a crash has to find this session.
         CreatorDraftFile.save(now)

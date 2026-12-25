@@ -353,6 +353,8 @@ public struct WeekDraft: Sendable, Equatable {
         public fileprivate(set) var isOpen: Bool
         /// Activities the plan added, not the person.
         public fileprivate(set) var added: Set<UUID> = []
+        /// Days this one traded the person's own sessions with. They are saved together or not at all.
+        public fileprivate(set) var linked: Set<DayKey> = []
         public var turn = 0
 
         public var id: DayKey { was.day }
@@ -364,10 +366,42 @@ public struct WeekDraft: Sendable, Equatable {
 
     public var changes: [(was: DayRecord, now: DayRecord)] { days.filter(\.isChanged).map { ($0.was, $0.now) } }
 
-    /// The usual week with these days' activities in it, leaving out days that weren't saved.
+    /// Days that must be saved together.
+    public var links: [Set<DayKey>] { days.map(\.linked).filter { !$0.isEmpty } }
+
+    /// Moves the draft onto a day that changed meanwhile. A session it traded away is there again, so the days it
+    /// traded with go back to their own.
+    public mutating func catchUp(on new: DayRecord, usual: UsualWeek) {
+        guard let i = days.firstIndex(where: { $0.id == new.day }), new != days[i].was else { return }
+        let link = days[i].linked, broken = new.closed || new.activities != days[i].was.activities
+        days[i].rebase(on: new, usual: usual)
+        if broken { untrade(link, except: [new.day]) }
+    }
+
+    /// Leaves out some days, undoing any trade with them.
+    public mutating func keep(only wanted: (DayKey) -> Bool) {
+        for d in days where !wanted(d.id) { untrade(d.linked, except: []) }
+        days.removeAll { !wanted($0.id) }
+    }
+
+    private mutating func untrade(_ link: Set<DayKey>, except kept: Set<DayKey>) {
+        for i in days.indices where link.contains(days[i].id) {
+            days[i].linked = []
+            guard !kept.contains(days[i].id) else { continue }
+            // Walks the plan added stay, as they do on a day that changed.
+            let own = days[i].was.activities, walks = days[i].now.activities.filter { a in days[i].added.contains(a.id) && !a.kind.isTraining && !own.contains { $0.kind == a.kind } }
+            (days[i].now.activities, days[i].now.autoActivities, days[i].added) = (own + walks, days[i].was.autoActivities, Set(walks.map(\.id)))
+            if !walks.isEmpty { days[i].mark() }
+        }
+    }
+
+    /// The usual week with these days' activities in it, leaving out days that weren't saved. A program's workouts
+    /// end with the program, so the usual strength session stays in their place.
     public func usual(_ week: UsualWeek, except skipped: Set<DayKey> = []) -> UsualWeek {
         days.filter { !skipped.contains($0.id) }.reduce(week) { out, d in
-            out.replacing(d.now.activities.map { a in
+            var own = week.activities(on: d.id.weekday).filter { $0.kind == .strength }
+            return out.replacing(d.now.activities.compactMap { a in
+                if a.programID != nil { return own.isEmpty ? nil : own.removeFirst() }
                 var a = a
                 // Today's late start is only for today.
                 if d.added.contains(a.id) { a.startMinute = nil }
@@ -627,6 +661,11 @@ public struct WeekPlanner: Sendable {
         guard a != b, let i = draft.days.firstIndex(where: { $0.id == a }), let j = draft.days.firstIndex(where: { $0.id == b }),
               draft.days[i].isOpen, draft.days[j].isOpen else { return }
         let (x, y) = (draft.days[i], draft.days[j])
+        // A session the plan added is only in the draft. One of the person's own is also still on its real day.
+        if [x, y].contains(where: { d in d.now.activities.contains { !d.added.contains($0.id) } }) || !x.linked.isEmpty || !y.linked.isEmpty {
+            let link = x.linked.union(y.linked).union([a, b])
+            for k in draft.days.indices where link.contains(draft.days[k].id) { draft.days[k].linked = link }
+        }
         func give(_ from: WeekDraft.Day, to at: Int) {
             draft.days[at].now.activities = from.now.activities.map { from.added.contains($0.id) ? starting($0, on: draft.days[at].id) : $0 }
             draft.days[at].added = from.added

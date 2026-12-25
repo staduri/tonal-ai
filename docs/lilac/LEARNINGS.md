@@ -28,6 +28,10 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - New saved fields must be optional, with a test that decodes the old JSON.
 - iCloud Keychain keeps one recovery key. Look for an earlier backup before making a new key, or old backups lock.
 - Test an update with the previous build's stored JSON, not one written from memory.
+- A draft that moves something between two saved days must save both or neither, and undo the move if either day changes.
+- Copy-before-overwrite needs a new file each time. One fixed name loses the original on the second go.
+- Two editors for one thing (creator draft, day's screen): keep what was last placed, and compare before writing.
+- Undoing a plan change adds back only what it took. Rebuilding the day from the template erased a ticked walk.
 
 
 ## Services
@@ -101,6 +105,7 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - A muscle named with "sore" or "hurts" is one to avoid. Plain keyword matching trained it instead.
 - Meals that only hit the numbers look silly. Never two of the same food in a meal, and cap dense ones.
 - Save the placed session's id before sending, or a retry adds a second one.
+- Test allergy words as people type them: "tree nuts", "nut allergy", "allergic to nuts". An unknown extra word must never switch the filter off.
 
 
 ## Packaging
