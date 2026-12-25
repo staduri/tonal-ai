@@ -1,6 +1,59 @@
 import LilacCore
 import SwiftUI
 
+/// Every reminder, and what to do when a source goes quiet.
+struct NotificationsPage: View {
+    @Environment(AppStore.self) private var store
+    var showsSources = false
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            Form {
+                PermissionSection()
+                DailyReminderSection()
+                SummaryReminderSection(options: store.scheduled(\.options))
+                MeasureReminderSection(options: store.scheduled(\.options))
+                SourceReminderSection(options: store.scheduled(\.options))
+            }
+            .settingsPage("Notifications")
+            .task {
+                guard showsSources else { return }
+                // Again once rows above have settled. The Watch row is in the middle, with the section's title above it.
+                for wait in [100, 500] {
+                    try? await Task.sleep(for: .milliseconds(wait))
+                    scroll.scrollTo(DataSource.watch.rawValue, anchor: .center)
+                }
+            }
+        }
+    }
+}
+
+private struct PermissionSection: View {
+    @Environment(AppStore.self) private var store
+    var body: some View {
+        if let state = store.sources.notifications, state != .allowed {
+            Section { Button("Turn on notifications") { Task { await Notifier.shared.turnOn() } } } footer: {
+                Text("None of these arrive until notifications are on.")
+            }
+        }
+    }
+}
+
+private struct DailyReminderSection: View {
+    @Environment(AppStore.self) private var store
+    var body: some View {
+        Section {
+            Toggle("Lunch and dinner", isOn: store.scheduled(\.remindMeals))
+            Toggle("Workouts and walks", isOn: store.scheduled(\.remindActivities))
+            if store.schedule.remindActivities { ActivityLeadPicker(options: store.scheduled(\.options)) }
+            Toggle("Plan the week on Sunday", isOn: store.scheduled(\.remindWeekly))
+            Toggle("Log your day, in the evening", isOn: store.scheduled(\.remindCloseOut))
+        } footer: {
+            if store.schedule.remindMeals || store.schedule.remindCloseOut { Text("Meal and evening reminders pause after 3 days with nothing logged. They come back when you log something.") }
+        }
+    }
+}
+
 /// How long before a workout or walk its reminder comes.
 struct ActivityLeadPicker: View {
     @Binding var options: ReminderOptions
