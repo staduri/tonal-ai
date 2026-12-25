@@ -45,7 +45,7 @@ struct NextUpText {
         case .planNextWeek:
             (title, detail, symbol) = ("Plan next week", "Check next week's workouts and meals.", "calendar")
         case .measure:
-            (title, detail, symbol) = ("Take your measurements", "Every two weeks is enough.", "ruler.fill")
+            (title, detail, symbol) = ("Take your measurements", "A few minutes with a tape measure.", "ruler.fill")
         case .closeDay:
             (title, detail, symbol) = ("Close out today", "A few things aren't logged yet.", "moon.stars.fill")
         case .upcomingMeal(let slot, let minute):
