@@ -36,6 +36,8 @@ Add a line whenever a review misses something that then breaks.
 - A sheet that saves its own copy undoes whatever a notification button changed meanwhile.
 - Reproduce a finding in a scratch test before reporting it. The proven ones were fixed fastest.
 - `Int(x)` on a typed or decoded number crashes when it is huge or not finite.
+- Builders test the parts, so review the joins: setup into planner, planner into creator, creator into the send queue.
+- For anything parsed from plain words, try the sentence that means the opposite ("my shoulder is sore").
 
 ## What you can't approve
 You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER` for: uploading to TestFlight or the App Store, pushing to or merging into the public repo without their word, entering or creating accounts or credentials, spending money, deleting real data, changing the Nuven server, or weakening how keys are protected. Then name what can continue without it.
@@ -43,5 +45,3 @@ You stand in for the owner's judgment, not their permission. Return `NEEDS OWNER
 ## Output
 First line: `DECISION: <one sentence>` or, for a review, `VERDICT: SHIP | FIX FIRST | NEEDS OWNER`.
 Then at most 7 ranked findings: `file:line`, failure, smallest fix, must-fix or later. Then `Ran:` and `Not checked:`. Under 500 words.
-- Builders test the parts, so review the joins: setup into planner, planner into creator, creator into the send queue.
-- For anything parsed from plain words, try the sentence that means the opposite ("my shoulder is sore").
