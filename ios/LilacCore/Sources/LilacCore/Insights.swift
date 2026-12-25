@@ -164,24 +164,22 @@ public struct EnergyCheck: Hashable, Sendable {
     public var suggested: Double
     public var loggedDays: Int
 
-    /// Energy in a kilogram of body weight change.
-    static let kcalPerKg = 7700.0
-
     /// Nil until there are 14 logged days and a real weight trend in the last four weeks.
     public init?(days: [DayRecord], weights: [BodyPoint], profile: Profile, today: DayKey) {
         let logged = days.filter { $0.day < today && $0.day > today.adding(-28) && WeekSummary.isLogged($0) }
         guard logged.count >= 14, let perWeek = Trend.perWeek(weights, asOf: today), let current = Trend.smoothed(weights).last?.value else { return nil }
         loggedDays = logged.count
         let eaten = logged.map(\.eaten.kcal).reduce(0, +) / Double(logged.count)
-        burn = eaten - perWeek * Self.kcalPerKg / 7
-        // Half a percent of body weight a week toward the goal, or hold steady once there.
+        burn = eaten - perWeek * EnergyPlan.kcalPerKg / 7
+        // Profiles from before goals were asked for only have a goal weight.
         let gap = (profile.goalWeightKg ?? current) - current
-        let pace = abs(gap) < 0.5 ? 0 : (gap < 0 ? -1.0 : 1.0) * current * 0.005
-        let floor: Double = profile.sex == .male ? 1500 : 1200
-        let ideal = burn + pace * Self.kcalPerKg / 7
-        // Small steps: the estimate is noisy.
-        let step = min(200, max(-200, ideal - profile.kcalTarget))
-        suggested = max(floor, ((profile.kcalTarget + step) / 10).rounded() * 10)
+        let goal = profile.goal ?? (abs(gap) < 0.5 ? .keep : gap < 0 ? .lose : .gain)
+        let plan = EnergyPlan(burn: burn, goal: goal, pace: TargetDraft.pace(profile, current), sex: profile.sex, heightCm: profile.heightCm, weightKg: current,
+                              goalWeightKg: profile.goalWeightKg, maybeMinor: profile.birthYear.map { EnergyPlan.maybeMinor(birthYear: $0, thisYear: today.year) } ?? false)
+        // Small steps, because the estimate is noisy, but never a suggestion below what the plan allows.
+        let step = min(200, max(-200, plan.kcal - profile.kcalTarget))
+        let least = plan.wantedKgPerWeek < 0 ? EnergyPlan.lowest(burn) : plan.limits.isDisjoint(with: [.maybeMinor, .lowWeight]) ? 0 : plan.kcal
+        suggested = max(plan.floor, least, ((profile.kcalTarget + step) / 10).rounded() * 10)
     }
 
     public func isWorthChanging(_ target: Double) -> Bool { abs(suggested - target) >= 75 }

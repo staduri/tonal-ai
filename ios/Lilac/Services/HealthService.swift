@@ -29,7 +29,64 @@ final class HealthService: @unchecked Sendable {
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    func connect() async throws { try await store.requestAuthorization(toShare: [], read: types) }
+    /// Only for filling in "About you". Kept apart from `types` so Trends doesn't ask again on their account.
+    private let aboutTypes: Set<HKObjectType> = [HKQuantityType(.height), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex)]
+
+    func connect() async throws { try await store.requestAuthorization(toShare: [], read: types.union(aboutTypes)) }
+
+    /// Asks for whatever this phone wasn't asked about yet, and starts listening for new readings.
+    @MainActor
+    func setUp() async throws {
+        try await connect()
+        UserDefaults.standard.set(true, forKey: "health.asked")
+        AppDelegate.watchHealth()
+    }
+
+    /// What Apple Health knows for the setup screens. In memory only: height, sex and birth year are saved once the person
+    /// confirms them, weight and averages never.
+    struct About: Sendable {
+        var heightCm: Double?
+        var weight: BodyPoint?
+        var sex: Sex?
+        var birthYear: Int?
+        var averages = ActivityAverages()
+    }
+
+    func about(today: DayKey) async -> About {
+        async let height = latest(.height, .meterUnit(with: .centi))
+        async let weight = latest(.bodyMass, .gramUnit(with: .kilo))
+        async let averages = averages(before: today)
+        let sex: Sex? = switch try? store.biologicalSex().biologicalSex {
+        case .male: .male
+        case .female: .female
+        default: nil
+        }
+        return await About(heightCm: height?.value, weight: weight, sex: sex, birthYear: (try? store.dateOfBirthComponents())?.year, averages: averages)
+    }
+
+    private func latest(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit) async -> BodyPoint? {
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id))], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 1)
+        return (try? await query.result(for: store))?.first.map { BodyPoint(day: DayKey($0.startDate), value: ($0.quantity.doubleValue(for: unit) * 10).rounded() / 10) }
+    }
+
+    /// The last 30 full days.
+    func averages(before today: DayKey) async -> ActivityAverages {
+        async let steps = totals(.stepCount, .count(), .cumulativeSum, before: today)
+        async let exercise = totals(.appleExerciseTime, .minute(), .cumulativeSum, before: today)
+        async let resting = totals(.restingHeartRate, .count().unitDivided(by: .minute()), .discreteAverage, before: today)
+        return await ActivityAverages(steps: steps, exercise: exercise, wornOn: Set(resting.map(\.day)))
+    }
+
+    /// Apple Health's own daily numbers, which count an iPhone and a Watch once.
+    private func totals(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ options: HKStatisticsOptions, before today: DayKey) async -> [BodyPoint] {
+        let start = today.adding(-30).date()
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: start, end: today.date(), options: .strictStartDate)),
+            options: options, anchorDate: start, intervalComponents: DateComponents(day: 1))
+        return ((try? await query.result(for: store))?.statistics() ?? []).compactMap { s in
+            (options == .cumulativeSum ? s.sumQuantity() : s.averageQuantity()).map { BodyPoint(day: DayKey(s.startDate), value: $0.doubleValue(for: unit)) }
+        }
+    }
 
     /// A query that fails, for example while the phone is locked, keeps the earlier answer instead of looking empty.
     func snapshot(from firstDay: DayKey, today: DayKey, keeping old: Snapshot) async -> Snapshot {
