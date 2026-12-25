@@ -1,0 +1,68 @@
+# Lilac: plan
+
+Reviewed before the build by the Plateful product and engineering reviewers. This version includes the changes that came out of it.
+
+Personal iPhone app for two people. Working name "Lilac". It replaces a tracking spreadsheet.
+
+## Owner's directives (these win)
+- "fully mobile only app -- no server, just for two people"
+- "Every week, I want to plan my workouts (on tonal) + cardio (swimming/running/biking) + walks with the dog + meals + track meals (just check off what ingredients I actually consumed from my meal plan the way it is written in the spreadsheet) + any excess."
+- "local database + backups + apple login + only network calls will be to deepseek for AI stuff" and "You can make network calls to nuven, tonal and apple health from the phone directly"
+- "I don't want a chat interface, but I want notifications, reminders, and the home screen should tell me what to do next."
+- "Use lavender theme, only ios app, fully native."
+- "Onboarding should have me connect apple health, tonal, and Nuven."
+- Devices: Hume scale, Apple Watch, Tonal.
+
+## What the sheet did
+A repeated daily meal plan with an amount per ingredient, a weekly split of strength, cardio and dog walks, tape measurements with Navy body fat, and a food reference table with calorie and macro targets. The personal numbers stay out of this public repo.
+
+## Product shape: 4 tabs, no chat
+1. **Today**: one "Next up" card with one primary action, then the day's timeline, then a compact macro bar (eaten vs target).
+2. **Week**: 7 day rows (strength, cardio, dog walk, meals). A "Plan week" flow: start from the usual week, tweak, build Tonal workouts, confirm. Reminder on Sunday.
+3. **Meals**: day picker, breakfast, lunch, snack and dinner. Each ingredient is one row with a checkbox, grams, kcal. "Ate all" per slot. Change the amount eaten. "Extras" at the bottom: type "2 samosas and chai", DeepSeek estimates macros, user confirms or edits. Manual entry works offline.
+   **Adding a food**: scan a barcode, photograph a label, type it in, or pick a saved one. The barcode is read on the phone and looked up in Open Food Facts (how pantry.support does it, by its privacy policy). If the product or a number is missing, or the calories don't fit the macros, it goes to the label photo. DeepSeek reads up to 4 photos of one package; code checks the result and asks for another photo, naming what it couldn't read. Every path ends on a review screen, and scanned foods are remembered by barcode.
+4. **Progress**: weight trend (7-day average) to goal, body fat (Hume and Navy kept as separate series), measurements, adherence, weekly review.
+
+### Next up engine (pure, deterministic, tested; not AI)
+Input: time, today's plan, checks, last weigh-in and measurements. Output: one action. Order: the due session or current meal, whichever started last; weigh-in on mornings before breakfast; plan next week (Sunday after 16:00); measurements on weekend mornings; close the day; then what's coming up. It never says "done" while something is left. "Later" moves an item back for today, "Skip" settles it.
+The usual week is applied to every day automatically, so planning is a review and never a gate.
+
+### Notifications (local only)
+Lunch, dinner, workouts and walks, Sunday planning, evening close-out. Breakfast and snack stay silent. Actions on the notification: "Ate all", "Done", "Snooze 30 min". Rebuilt for the next 7 days after every change, dropped when the thing is already done, max about 6 a day, under the iOS cap of 64 pending. Each type can be turned off.
+Home Screen and Lock Screen widget: the same Next up card.
+
+### Onboarding
+Welcome, with Sign in with Apple (can be skipped; only fills in the name) or restore a backup; about you (typed by each person, never prefilled); Apple Health, Tonal, Nuven, DeepSeek; backup folder and recovery key; reminders. Everyone starts from scratch: no sheet meals, foods or workouts are filled in. A plan file from the other iPhone can still be opened in Settings.
+
+### Two people, no server
+Each phone has its own database. A plan file (meal template and week, no personal data) can be sent by AirDrop. Nothing else is shared.
+
+## Architecture
+- `ios/` in this repo. XcodeGen project. SwiftUI, iOS 18+, no third-party dependencies.
+- `LilacCore` local Swift package: pure types and logic (macros, barcodes and labels, next-up engine, week planner, Tonal set conversion and builder, Navy body fat, health matching, backup format, AI response parsing). Unit tests with `swift test`.
+- App target: a small SQLite document store, services (Tonal, Nuven, DeepSeek, HealthKit, notifications, backup, keychain), screens. The widget extension reads a small JSON snapshot from an App Group.
+- Days are keyed "yyyy-MM-dd" strings in local time.
+- Checks are stored on the day's own copy of the plan, so editing the template never rewrites history.
+
+### Integrations
+- **Apple Health**: read weight, body fat, lean mass (Hume syncs through its app), steps, active energy, sleep, resting HR, workouts. Write nothing in v1. Workouts auto-complete a matching planned item on the same day.
+- **Tonal** (unofficial API, same as the existing `src/`): Auth0 password grant once, keep only the refresh token in Keychain, never the password. Movements (cached), muscle readiness, activities, estimate, create workout. Create happens only after the user confirms a preview.
+- **Nuven**: `POST /api/auth/login`, 30-day token in Keychain, no refresh, so re-prompt when it expires. Read `GET /api/v2/meal-plan/page`; import a planned meal's recipe ingredients into a slot. Read only. Accounts that use Sign in with Apple cannot connect until the server accepts this bundle id (`APPLE_EXTRA_CLIENT_IDS`), a server change left to the owner.
+- **DeepSeek** `deepseek-flash`, JSON mode, thinking off. Jobs: extras to macros, a food's numbers from its name, reading label photos (the model takes images), build a Tonal workout from candidate movements, weekly review. Every result is validated in code and has a non-AI fallback. Label photos are shrunk and redrawn first, which drops their location.
+- **DeepSeek key**: a key inside an app can be pulled out by anyone with the file, however it is hidden, so none is built in. Each person types it once. It is stored in the Keychain for this device only and readable only while unlocked, never in backups, plan files or logs, and requests carrying it refuse redirects to another host. `release.sh` stops if anything like a key is in the app. The remaining risk is a compromised phone, so keep a small balance on the key.
+- **Open Food Facts**: `GET /api/v2/product/{barcode}`, read only, no key; only the barcode is sent. Data is under the ODbL and credited on the review screen.
+
+### Backups
+Automatic encrypted (AES-GCM) file of the whole database to a folder the user picks in Files, keep 14. Key in the Keychain plus a recovery key the user can save. Data read from Apple Health is left out (it re-syncs), because App Review 5.1.3(ii) bars personal health information in iCloud and the chosen folder may be iCloud Drive. Restore: pick file, enter the recovery key if needed.
+
+### Distribution
+TestFlight internal testing for two people. A public App Store listing is risky: private two-person app, unofficial Tonal API.
+
+TestFlight builds stop working after 90 days, so a new build is needed each quarter. The app shows the date in Settings.
+
+## Borrowed from other apps
+- Shopping list added up from the week's meals (Eat This Much, Plan to Eat).
+- Calorie target checked against logged food and the real weight trend, no scolding for going over (MacroFactor).
+- Rest days count as on plan; short sleep suggests a lighter session (Gentler Streak).
+- Muscle readiness shapes the workout (Fitbod's idea, with Tonal's own readiness numbers).
+- Left out on purpose: social feeds, scores, AI coach chat.

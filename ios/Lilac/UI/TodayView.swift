@@ -1,0 +1,395 @@
+import LilacCore
+import SwiftUI
+
+struct TodayView: View {
+    @Environment(AppStore.self) private var store
+    @State private var sheet: Sheet?
+    @State private var opened: MealSlot?
+    /// The day a sheet was opened on, so one left open past midnight still belongs to that day.
+    @State private var sheetDay = DayKey(.now)
+
+    private func show(_ s: Sheet) { (sheetDay, sheet) = (store.today, s) }
+    @State private var backup = BackupService.shared
+
+    enum Sheet: String, Identifiable { case settings, extras, measure, closeOut, build; var id: String { rawValue } }
+
+    private var today: DayRecord { store.day(store.today) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    NextUpCard(next: store.nextUp, day: today) { show($0) }
+                    notices
+                    if !today.meals.allSatisfy(\.items.isEmpty) || !today.activities.isEmpty { timeline }
+                    food
+                    if store.health.steps != nil || store.health.sleepHours != nil { healthFacts(store.health) }
+                }
+                .padding(.horizontal, Space.edge)
+                .padding(.bottom, 32)
+            }
+            .background(Color.canvas)
+            .navigationTitle(store.today.weekday.name)
+            .refreshable { await store.refresh() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") { show(.settings) }
+                }
+            }
+            .sheet(item: $opened) { MealSheet(day: sheetDay, slot: $0) }
+            .sheet(item: $sheet) { s in
+                switch s {
+                case .settings: SettingsView()
+                case .extras: ExtrasSheet(day: sheetDay)
+                case .measure: MeasureSheet()
+                case .closeOut: CloseOutSheet(day: sheetDay)
+                case .build: BuildWorkoutsView(days: [sheetDay])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var notices: some View {
+        let _ = store.connectionsVersion
+        if !backup.isOn {
+            notice("No backup yet", "Pick a folder so your log survives a lost phone.", "externaldrive.badge.exclamationmark")
+        } else if backup.isLate || backup.lastError != nil {
+            notice("Backup needs a look", backup.lastError ?? "The last one is more than 3 days old.", "externaldrive.badge.exclamationmark")
+        } else if let e = NuvenService.shared.expires, e < .now.addingTimeInterval(3 * 86_400) {
+            notice("Nuven sign-in ends soon", "Reconnect to keep importing meals.", "link")
+        }
+    }
+
+    private func notice(_ title: String, _ detail: String, _ symbol: String) -> some View {
+        Button { show(.settings) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(Color.lavender)
+                VStack(alignment: .leading) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private struct Entry: Identifiable {
+        enum What { case meal(Meal), activity(PlannedActivity) }
+        var id: String
+        var start: Int
+        var what: What
+    }
+
+    private var entries: [Entry] {
+        let meals = today.meals.filter { !$0.items.isEmpty }.map { Entry(id: $0.id, start: store.schedule.start(of: $0.slot), what: .meal($0)) }
+        let acts = today.activities.map { Entry(id: $0.id.uuidString, start: store.schedule.start(of: $0), what: .activity($0)) }
+        return (meals + acts).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+    }
+
+    private var timeline: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Today's plan")
+            Card {
+                VStack(spacing: 0) {
+                    ForEach(entries) { e in
+                        switch e.what {
+                        case .meal(let m): mealRow(m, e.start)
+                        case .activity(let a): ActivityRow(day: store.today, activity: a, start: e.start)
+                        }
+                        if e.id != entries.last?.id { Divider().padding(.leading, 40) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func mealRow(_ m: Meal, _ start: Int) -> some View {
+        Button { (sheetDay, opened) = (store.today, m.slot) } label: {
+            HStack(spacing: 12) {
+                CheckMark(on: m.isComplete, skipped: m.skipped)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(m.title ?? m.slot.name)
+                    Text(mealDetail(m)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                }
+                Spacer()
+                Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
+            }
+            .frame(minHeight: 54).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows the ingredients")
+    }
+
+    private func mealDetail(_ m: Meal) -> String {
+        if m.skipped { return "Skipped" }
+        let n = m.items.count(where: \.isChecked)
+        if n > 0, n < m.items.count { return "\(n) of \(m.items.count) eaten, \(kcal(m.eaten.kcal))" }
+        return m.isComplete ? kcal(m.eaten.kcal) : m.items.map(\.name).joined(separator: ", ")
+    }
+
+    private var food: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionTitle("Food")
+                Spacer()
+                Button("Add extra", systemImage: "plus") { show(.extras) }.font(.subheadline.weight(.semibold))
+            }
+            Card { MacroBars(eaten: today.eaten, target: store.profile.target) }
+        }
+    }
+
+    private func healthFacts(_ h: HealthService.Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("From Apple Health")
+            Card {
+                HStack {
+                    if let s = h.steps { fact(s.formatted(), "steps") }
+                    if let s = h.sleepHours { fact(String(format: "%d:%02d", Int(s), Int(s * 60) % 60), "asleep") }
+                    if let r = h.restingHeartRate { fact("\(r)", "resting bpm") }
+                }
+            }
+        }
+    }
+
+    private func fact(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(value).font(.title3.weight(.semibold)).fontDesign(.rounded)
+            Text(label).font(.footnote).foregroundStyle(Color.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ActivityRow: View {
+    @Environment(AppStore.self) private var store
+    var day: DayKey
+    var activity: PlannedActivity
+    var start: Int
+
+    var body: some View {
+        Button {
+            store.edit(day) { $0.setStatus(activity.status == .done ? .planned : .done, activity: activity.id) }
+        } label: {
+            HStack(spacing: 12) {
+                CheckMark(on: activity.status == .done, skipped: activity.status == .skipped)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(activity.title)
+                    Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                }
+                Spacer()
+                Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
+            }
+            .frame(minHeight: 54).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Skip", systemImage: "minus.circle") { store.edit(day) { $0.setStatus(.skipped, activity: activity.id) } }
+        }
+        .sensoryFeedback(.success, trigger: activity.status == .done) { _, done in done }
+    }
+
+    private var detail: String {
+        switch activity.status {
+        case .skipped: return "Skipped"
+        case .planned: return "\(activity.minutes) min" + (activity.workout?.tonalID != nil ? ", ready on your Tonal" : "")
+        case .done:
+            guard let c = activity.completion else { return "Done" }
+            let parts = [c.minutes.map { "\(Int($0)) min" }, c.km.map { "\($0.formatted()) km" }, c.kcal.map { kcal($0) }].compactMap { $0 }
+            let source = c.source == .tonal ? "From Tonal" : c.source == .health ? "From Apple Health" : "Done"
+            return ([source] + parts).joined(separator: ", ")
+        }
+    }
+}
+
+/// `SoftButton` has the same colour as the next-up card, so it would disappear on it.
+private struct CardButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).padding(.horizontal, 16).frame(minHeight: 50).foregroundStyle(Color.lavender)
+            .background(Color.card.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
+    }
+}
+
+struct NextUpCard: View {
+    @Environment(AppStore.self) private var store
+    var next: NextUp
+    var day: DayRecord
+    var present: (TodayView.Sheet) -> Void
+
+    private var text: NextUpText { NextUpText(next, day: day, schedule: store.schedule) }
+
+    private var mealSlot: MealSlot? {
+        if case .meal(let s) = next { s } else { nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: text.symbol)
+                    .font(.title2)
+                    .frame(width: 48, height: 48)
+                    .foregroundStyle(Color.lavender)
+                    .background(Color.card, in: .circle)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(isLater ? "Coming up" : "Next up").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lavender)
+                    Text(text.title).font(.title2.weight(.bold)).fontDesign(.rounded)
+                    if mealSlot == nil { Text(text.detail).foregroundStyle(Color.muted) }
+                }
+            }
+            .accessibilityElement(children: .combine)
+
+            if let slot = mealSlot, let meal = day.meal(slot) {
+                IngredientList(day: day.day, meal: meal)
+                    .padding(.horizontal, 14).padding(.vertical, 4)
+                    .background(Color.card, in: .rect(cornerRadius: 16))
+            }
+            if case .activity(let a, _) = next, a.kind == .strength, store.shortSleep {
+                Label("You slept under 6 hours. A lighter session is fine today.", systemImage: "bed.double.fill")
+                    .font(.footnote).foregroundStyle(Color.muted)
+            }
+            actions
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.lavenderSoft, in: .rect(cornerRadius: 26))
+        .animation(.snappy, value: next)
+    }
+
+    private var isLater: Bool {
+        switch next {
+        case .upcomingMeal, .upcomingActivity: true
+        default: false
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        switch next {
+        case .weighIn: buttons("I weighed in") { present(.measure) }
+        case .measure: buttons("Add measurements") { present(.measure) }
+        case .meal(let slot):
+            buttons("Ate all of it", skip: { store.edit(day.day) { $0.update(slot) { $0.skipped = true } } }) { store.edit(day.day) { $0.eatAll(slot) } }
+        case .activity(let a, _):
+            VStack(spacing: 10) {
+                if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
+                    Button("Build this workout on Tonal") { present(.build) }.buttonStyle(CardButton()).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                buttons("Done", skip: { store.edit(day.day) { $0.setStatus(.skipped, activity: a.id) } }) { store.edit(day.day) { $0.setStatus(.done, activity: a.id) } }
+            }
+        case .planNextWeek: buttons("Plan next week") { Router.shared.open(kind: Reminder.Kind.planWeek.rawValue) }
+        case .closeDay: buttons("Close out today") { present(.closeOut) }
+        case .upcomingMeal(let slot, _):
+            Button("Eat early") { store.edit(day.day) { $0.eatAll(slot) } }.buttonStyle(CardButton())
+        case .upcomingActivity(let a, _):
+            HStack(spacing: 10) {
+                Button("Done early") { store.edit(day.day) { $0.setStatus(.done, activity: a.id) } }.buttonStyle(CardButton())
+                if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
+                    Button("Build on Tonal") { present(.build) }.buttonStyle(CardButton())
+                }
+            }
+        case .emptyPlan:
+            HStack(spacing: 10) {
+                Button("Add a meal") { Router.shared.tab = .meals }.buttonStyle(FilledButton())
+                Button("Add a workout") { Router.shared.tab = .week }.buttonStyle(CardButton())
+            }
+        case .allDone: EmptyView()
+        }
+    }
+
+    private func buttons(_ title: String, skip: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Button(title, action: action).buttonStyle(FilledButton())
+            Menu {
+                Button("Later today", systemImage: "clock") { store.pushBack(next) }
+                if let skip { Button("Skip it", systemImage: "minus.circle", action: skip) }
+            } label: {
+                Image(systemName: "ellipsis").font(.headline).frame(width: 50, height: 50)
+                    .foregroundStyle(Color.lavender).background(Color.card, in: .rect(cornerRadius: 14))
+            }
+            .accessibilityLabel("Later or skip")
+        }
+    }
+}
+
+struct CloseOutSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var day: DayKey
+    @State private var water: Double?
+    @State private var stress: String?
+    @State private var feeling: String?
+
+    private var record: DayRecord { store.day(day) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    let open = record.meals.filter { !$0.isSettled }
+                    let undone = record.activities.filter { $0.status == .planned }
+                    if open.isEmpty, undone.isEmpty {
+                        Text("Everything is logged.").foregroundStyle(Color.muted)
+                    }
+                    ForEach(open) { meal in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                SectionTitle(meal.title ?? meal.slot.name)
+                                Spacer()
+                                Button("Skipped") { store.edit(day) { $0.update(meal.slot) { $0.skipped = true } } }
+                                Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.fontWeight(.semibold)
+                            }
+                            Card { IngredientList(day: day, meal: meal) }
+                        }
+                    }
+                    if !undone.isEmpty {
+                        Card {
+                            VStack(spacing: 0) {
+                                ForEach(undone) { ActivityRow(day: day, activity: $0, start: store.schedule.start(of: $0)) }
+                            }
+                        }
+                    }
+                    SectionTitle("How was today?")
+                    Card {
+                        VStack(alignment: .leading, spacing: 14) {
+                            picks("Feeling", ["Rough", "Okay", "Good", "Great"], $feeling)
+                            picks("Stress", ["Low", "Medium", "High"], $stress)
+                            HStack {
+                                Text("Water")
+                                Spacer()
+                                Stepper(water.map { "\($0.formatted()) L" } ?? "Not set", value: Binding(get: { water ?? 0 }, set: { water = $0 }), in: 0...6, step: 0.5).fixedSize()
+                            }
+                        }
+                    }
+                }
+                .padding(Space.edge)
+            }
+            .background(Color.canvas)
+            .safeAreaInset(edge: .bottom) {
+                Button("Close the day") {
+                    store.edit(day) { d in
+                        d.checkIn = CheckIn(waterLiters: water, sleep: d.checkIn?.sleep, stress: stress, feeling: feeling)
+                        d.closed = true
+                    }
+                    dismiss()
+                }
+                .buttonStyle(FilledButton()).padding(Space.edge).background(Color.canvas)
+            }
+            .navigationTitle(day == store.today ? "Close out today" : day.long)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .onAppear { (water, stress, feeling) = (record.checkIn?.waterLiters, record.checkIn?.stress, record.checkIn?.feeling) }
+    }
+
+    private func picks(_ title: String, _ options: [String], _ value: Binding<String?>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+            Picker(title, selection: value) {
+                ForEach(options, id: \.self) { Text($0).tag(Optional($0)) }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+}
