@@ -97,7 +97,7 @@ private struct BarcodePage: View {
                     Button("Look up") { look(up: typed) }.buttonStyle(.borderless).disabled(typed.isEmpty || busy)
                 }
                 PhotosPicker("Use a photo of the barcode", selection: $photo, matching: .images).disabled(busy)
-                Button("Photograph the product instead") { path.append(.product(barcode: nil, note: nil)) }
+                Button("Photograph the pack instead") { path.append(.product(barcode: nil, note: nil)) }
                 Button("Photograph the label instead") { path.append(.label(FoodDraft(), note: nil)) }
                 if busy { HStack { Text("Looking it up"); Spacer(); ProgressView() } }
             } footer: {
@@ -126,7 +126,7 @@ private struct BarcodePage: View {
             guard let data else { (busy, problem) = (false, "Lilac couldn't open that photo."); return }
             let code = await ProductService.shared.barcode(in: data)
             busy = false
-            if let code { look(up: code) } else { problem = "No barcode found in that photo. Try one that's closer and in focus, type the number, or photograph the product." }
+            if let code { look(up: code) } else { problem = "No barcode found in that photo. Try one that's closer and in focus, type the number, or photograph the pack." }
         }
     }
 
@@ -149,7 +149,10 @@ private struct BarcodePage: View {
                 // They may have gone back while it was loading.
                 guard visible else { return }
                 path.append(found.map(FoodStep.found) ?? .product(barcode: code, note: "This barcode isn't in Open Food Facts yet. Find the product by its name or label and Lilac will know the barcode next time."))
-            } catch is CancellationError {} catch { problem = error.localizedDescription }
+            } catch is CancellationError {} catch {
+                // Kept in the field, so Look up tries again without another scan.
+                (typed, problem) = (code, error.localizedDescription)
+            }
         }
     }
 }

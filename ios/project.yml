@@ -39,7 +39,7 @@ targets:
         UILaunchScreen: { UIColorName: Canvas }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSHealthShareUsageDescription: Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. They stay on this iPhone.
+        NSHealthShareUsageDescription: Lilac reads your weight, body composition, heart readings, fitness, sleep, activity and workouts to tick off your plan and show your progress. The readings stay on this iPhone. If you ask DeepSeek for a summary, it is told how many activities you finished, including ones ticked off by Apple Health.
         NSCameraUsageDescription: Lilac scans barcodes, photographs products and labels, and takes your progress photos. Barcodes and product words go to Open Food Facts, and product and label photos go to DeepSeek. Progress photos stay on this iPhone.
         NSFaceIDUsageDescription: Lilac uses Face ID to keep your progress photos private.
         NSPhotoLibraryAddUsageDescription: Lilac adds a card to your photos only when you choose Save Image while sharing.

@@ -1,7 +1,7 @@
 import LilacCore
 import SwiftUI
 
-/// What was really eaten and done lately, what could become the usual week, and one tap to have something again.
+/// The usual week as it is now, what was really eaten and done lately, what could become the usual week, and one tap to have something again.
 struct UsualsView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +18,9 @@ struct UsualsView: View {
         let u = Usuals(days: store.days.values, today: store.today, window: window)
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                current
                 VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle("What you've really had")
                     Picker("How far back", selection: $window) { ForEach(Usuals.Window.allCases) { Text($0.name).tag($0) } }
                         .pickerStyle(.segmented)
                     Text(basis(u)).font(.footnote).foregroundStyle(Color.muted)
@@ -40,6 +42,47 @@ struct UsualsView: View {
         .animation(.snappy, value: last?.text)
         // The planning reminder opens next week, which would otherwise stay hidden behind this screen.
         .onChange(of: Router.shared.planNextWeek) { _, plan in if plan { dismiss() } }
+    }
+
+    // MARK: The usual week now
+
+    @ViewBuilder private var current: some View {
+        let week = store.usualWeek
+        let meals = week.meals.filter { !$0.items.isEmpty }, days = Weekday.allCases.filter { !week.activities(on: $0).isEmpty }
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Your usual week")
+            if meals.isEmpty, days.isEmpty {
+                Text("Nothing here yet. Make a meal your usual in Meals, or a day's activities in Week, and it fills in from then on.").font(.footnote).foregroundStyle(Color.muted)
+            }
+            if !meals.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(meals) { m in
+                            usual(m.title.map { "\(m.slot.name), \($0)" } ?? m.slot.name, m.items.map { "\($0.name) \(amount($0.quantity, $0.unit))" })
+                            if m.id != meals.last?.id { Divider() }
+                        }
+                    }
+                }
+            }
+            if !days.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(days) { d in
+                            usual(d.name, week.activities(on: d).map { "\($0.title) \($0.minutes) min" })
+                            if d != days.last { Divider() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func usual(_ title: String, _ what: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(what.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func basis(_ u: Usuals) -> String {

@@ -37,7 +37,7 @@ struct TodayView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
-    enum Sheet: String, Identifiable { case settings, extras, measure, closeOut, build; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, extras, measure, weigh, closeOut, build; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
 
@@ -59,6 +59,7 @@ struct TodayView: View {
             .refreshable { await store.refresh() }
             .task(id: router.request) { await showRequested() }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { NavigationLink { HistoryView() } label: { Label("History", systemImage: "clock.arrow.circlepath") } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { show(.settings) }
                 }
@@ -69,6 +70,7 @@ struct TodayView: View {
                 case .settings: SettingsView()
                 case .extras: ExtrasSheet(day: sheetDay)
                 case .measure: MeasureSheet()
+                case .weigh: WeightSheet(day: sheetDay)
                 case .closeOut: CloseOutSheet(day: sheetDay)
                 case .build: BuildWorkoutsView(days: [sheetDay])
                 }
@@ -198,26 +200,39 @@ struct ActivityRow: View {
     var start: Int
     @State private var sharing: ShareSubject?
 
+    private var isDone: Bool { activity.status == .done }
+    /// Ticked off by a recording. Unticking it rejects that recording for good, so a tap never does.
+    private var isSynced: Bool { isDone && activity.completion.map { $0.source != .manual } ?? false }
+
+    private func share() { sharing = .activity(activity, day) }
+    private func set(_ status: ActivityStatus) { store.edit(day) { $0.setStatus(status, activity: activity.id) } }
+
     var body: some View {
-        Button {
-            store.edit(day) { $0.setStatus(activity.status == .done ? .planned : .done, activity: activity.id) }
-        } label: {
-            HStack(spacing: 12) {
-                CheckMark(on: activity.status == .done, skipped: activity.status == .skipped)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(activity.title)
-                    Text(detail).font(.footnote).foregroundStyle(Color.muted)
+        HStack(spacing: 4) {
+            Button { if isSynced { share() } else { set(isDone ? .planned : .done) } } label: {
+                HStack(spacing: 12) {
+                    CheckMark(on: isDone, skipped: activity.status == .skipped)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(activity.title)
+                        Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                    }
+                    Spacer()
+                    Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
                 }
-                Spacer()
-                Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
+                .frame(minHeight: 54).contentShape(.rect)
             }
-            .frame(minHeight: 54).contentShape(.rect)
+            .accessibilityHint(isSynced ? "Shares this activity" : isDone ? "Marks it as not done" : "Marks it as done")
+            if isDone { ShareIcon(title: activity.title, action: share) }
         }
         .buttonStyle(.plain)
         .sheet(item: $sharing) { ShareCardView(subject: $0) }
         .contextMenu {
-            if activity.status == .done { Button("Share", systemImage: "square.and.arrow.up") { sharing = .activity(activity, day) } }
-            Button("Skip", systemImage: "minus.circle") { store.edit(day) { $0.setStatus(.skipped, activity: activity.id) } }
+            if isDone { Button("Share", systemImage: "square.and.arrow.up", action: share) }
+            if isSynced {
+                Button("Didn't do this", systemImage: "xmark.circle") { set(.planned) }
+            } else {
+                Button("Skip", systemImage: "minus.circle") { set(.skipped) }
+            }
         }
         .sensoryFeedback(.success, trigger: activity.status == .done) { _, done in done }
     }
@@ -235,6 +250,16 @@ struct ActivityRow: View {
     }
 }
 
+/// On every finished activity, here and in History.
+struct ShareIcon: View {
+    var title: String
+    var action: () -> Void
+    var body: some View {
+        Button("Share \(title)", systemImage: "square.and.arrow.up", action: action)
+            .labelStyle(.iconOnly).font(.subheadline).foregroundStyle(Color.lavender).frame(width: 44, height: 44).contentShape(.rect)
+    }
+}
+
 /// `SoftButton` has the same colour as the next-up card, so it would disappear on it.
 private struct CardButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -249,6 +274,7 @@ struct NextUpCard: View {
     var day: DayRecord
     var open: (MealSlot) -> Void
     var present: (TodayView.Sheet) -> Void
+    @State private var checking = false
 
     private var text: NextUpText { NextUpText(next, day: day, schedule: store.schedule) }
 
@@ -298,7 +324,7 @@ struct NextUpCard: View {
 
     @ViewBuilder private var actions: some View {
         switch next {
-        case .weighIn: buttons("I weighed in") { present(.measure) }
+        case .weighIn: buttons(checking ? "Checking Apple Health" : "I weighed in", action: weighedIn).disabled(checking)
         case .measure: buttons("Add measurements") { present(.measure) }
         case .meal(let slot):
             buttons("Ate all of it", skip: { store.edit(day.day) { $0.update(slot) { $0.skipped = true } } }) { store.edit(day.day) { $0.eatAll(slot) } }
@@ -326,6 +352,16 @@ struct NextUpCard: View {
                 Button("Add a workout") { Router.shared.tab = .week }.buttonStyle(CardButton())
             }
         case .allDone: EmptyView()
+        }
+    }
+
+    /// The scale's reading may be in Apple Health already, and then the card goes away by itself. Otherwise asks for the weight.
+    private func weighedIn() {
+        checking = true
+        Task {
+            await store.readHealth()
+            checking = false
+            if store.context(for: store.today).lastWeighIn == nil { present(.weigh) }
         }
     }
 
@@ -363,7 +399,7 @@ struct CloseOutSheet: View {
                     // Rows stay after they're ticked, so a slip can be put right here.
                     let open = record.meals.filter { slots.contains($0.slot) }
                     let undone = record.activities.filter { activities.contains($0.id) }
-                    if open.isEmpty, undone.isEmpty {
+                    if open.isEmpty, undone.isEmpty, !NextUpEngine.isEmpty(record) {
                         Text("Everything is logged.").foregroundStyle(Color.muted)
                     }
                     ForEach(open) { meal in

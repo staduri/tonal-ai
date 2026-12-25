@@ -291,7 +291,8 @@ public struct TrendInput: Equatable, Sendable {
             finding(.calories, counted.map { BodyPoint(day: $0.day, value: $0.eaten.kcal) }),
             finding(.protein, counted.map { BodyPoint(day: $0.day, value: $0.eaten.protein) }),
             finding(.extras, logged.map { d in BodyPoint(day: d.day, value: d.extras.map(\.macros.kcal).reduce(0, +)) }),
-            finding(.sessionsDone, past.flatMap { d in d.activities.map { BodyPoint(day: d.day, value: $0.status == .done ? 100 : 0) } }),
+            // A plan on a day nobody logged says nothing about what was done.
+            finding(.sessionsDone, past.filter(Usuals.isLogged).flatMap { d in d.activities.map { BodyPoint(day: d.day, value: $0.status == .done ? 100 : 0) } }),
         ]
         out += BodyMeasurement.fields.map { f in
             finding(.tape(f.name), measurements.compactMap { m in m[keyPath: f.path].map { BodyPoint(day: m.day, value: $0) } })

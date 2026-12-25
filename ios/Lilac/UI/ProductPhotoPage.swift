@@ -81,7 +81,7 @@ struct ProductPhotoPage: View {
             }
         }
         .scrollContentBackground(.hidden).background(Color.canvas)
-        .navigationTitle("Photograph the product").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Photograph the pack").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $addKey) { DeepSeekSheet() }
         .fullScreenCover(isPresented: $camera) { LabelCamera { add($0) }.ignoresSafeArea() }
         .onChange(of: picked) { _, item in
