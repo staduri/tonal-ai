@@ -1,0 +1,85 @@
+name: Lilac
+options:
+  bundleIdPrefix: com.nuvenapp
+  deploymentTarget: { iOS: "18.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: 6GGYBKRVHK
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    # Set at archive time (date +%s) so the app can warn before a TestFlight build expires.
+    LILAC_BUILD_TIME: "0"
+packages:
+  LilacCore: { path: LilacCore }
+targets:
+  Lilac:
+    type: application
+    platform: iOS
+    sources: [Lilac, Shared]
+    dependencies:
+      - package: LilacCore
+      - target: LilacWidget
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: com.nuvenapp.lilac
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Lilac/Info.plist
+      properties:
+        CFBundleDisplayName: Lilac
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LilacBuildTime: $(LILAC_BUILD_TIME)
+        UILaunchScreen: { UIColorName: Canvas }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Lilac reads your weight, body composition, sleep, steps and workouts to tick off your plan and show your progress. They stay on this iPhone.
+        NSCameraUsageDescription: Lilac scans barcodes and photographs nutrition labels to add foods. Only the barcode number goes to Open Food Facts, and only label photos go to DeepSeek.
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        CFBundleURLTypes:
+          - CFBundleURLName: com.nuvenapp.lilac
+            CFBundleURLSchemes: [lilac]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.nuvenapp.lilac.backup
+            UTTypeDescription: Lilac Backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [lilacbackup] }
+    entitlements:
+      path: Lilac/Lilac.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.developer.applesignin: [Default]
+        com.apple.security.application-groups: [group.com.nuvenapp.lilac]
+  LilacWidget:
+    type: app-extension
+    platform: iOS
+    sources: [LilacWidget, Shared]
+    dependencies:
+      - package: LilacCore
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: com.nuvenapp.lilac.widget
+    info:
+      path: LilacWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Lilac
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: LilacWidget/LilacWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.nuvenapp.lilac]
+schemes:
+  Lilac:
+    build: { targets: { Lilac: all } }
+    run: { config: Debug }
+    archive: { config: Release }

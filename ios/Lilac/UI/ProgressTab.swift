@@ -1,0 +1,254 @@
+import Charts
+import LilacCore
+import SwiftUI
+
+struct ProgressTab: View {
+    @Environment(AppStore.self) private var store
+    @State private var measuring: BodyMeasurement?
+    @State private var adding = false
+    @State private var range = 90
+    @State private var suggestion: AI.Review?
+    @State private var asking = false
+    @State private var problem: String?
+
+    private var weights: [BodyPoint] {
+        let typed = store.measurements.compactMap { m in m.weightKg.map { BodyPoint(day: m.day, value: $0) } }
+        let fromHealth = Set(store.health.weight.map(\.day))
+        return (store.health.weight + typed.filter { !fromHealth.contains($0.day) }).sorted { $0.day < $1.day }
+    }
+    private var navy: [BodyPoint] {
+        store.measurements.compactMap { m in m.navyBodyFat(sex: store.profile.sex, heightCm: store.profile.heightCm).map { BodyPoint(day: m.day, value: $0) } }.sorted { $0.day < $1.day }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Picker("Range", selection: $range) {
+                        Text("3 months").tag(90); Text("1 year").tag(365); Text("All").tag(36_500)
+                    }
+                    .pickerStyle(.segmented)
+                    weightCard
+                    fatCard
+                    energyCard
+                    weekCard
+                    measurementsCard
+                }
+                .padding(.horizontal, Space.edge)
+                .padding(.bottom, 32)
+            }
+            .background(Color.canvas)
+            .navigationTitle("Progress")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add measurements", systemImage: "plus") { adding = true } } }
+            .sheet(isPresented: $adding) { MeasureSheet() }
+            .sheet(item: $measuring) { MeasureSheet(existing: $0) }
+        }
+    }
+
+    private func inRange(_ p: [BodyPoint]) -> [BodyPoint] { p.filter { $0.day >= store.today.adding(-range) } }
+
+    /// The automatic range draws upside down when every value is close together.
+    private func span(_ values: [Double]) -> ClosedRange<Double> {
+        let low = values.min() ?? 0, high = values.max() ?? 1
+        return (low - 1).rounded(.down)...(high + 1).rounded(.up)
+    }
+
+    private var weightCard: some View {
+        let shown = inRange(weights), smooth = inRange(Trend.smoothed(weights))
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Weight")
+            Card {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let now = Trend.smoothed(weights).last {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(now.value.formatted(.number.precision(.fractionLength(1)))).font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                            Text("kg").foregroundStyle(Color.muted)
+                            Spacer()
+                            if let g = store.profile.goalWeightKg { Text("Goal \(g.formatted()) kg").font(.subheadline).foregroundStyle(Color.muted) }
+                        }
+                        Text(pace(now)).font(.subheadline).foregroundStyle(Color.muted)
+                    }
+                    if shown.isEmpty {
+                        Text(weights.isEmpty ? "Step on your Hume scale and let its app share with Apple Health, or add a weight here." : "No readings in this range.").foregroundStyle(Color.muted)
+                    } else if shown.count > 1 {
+                        Chart {
+                            ForEach(shown) { PointMark(x: .value("Day", $0.day.date(minute: 720)), y: .value("kg", $0.value)).symbolSize(18).foregroundStyle(Color.lavender.opacity(0.35)) }
+                            ForEach(smooth) { LineMark(x: .value("Day", $0.day.date(minute: 720)), y: .value("kg", $0.value)).lineStyle(.init(lineWidth: 2.5, lineCap: .round)).foregroundStyle(Color.lavender) }
+                            if let g = store.profile.goalWeightKg {
+                                RuleMark(y: .value("Goal", g)).lineStyle(.init(lineWidth: 1, dash: [4, 4])).foregroundStyle(Color.muted)
+                            }
+                        }
+                        .chartYScale(domain: span(shown.map(\.value) + [store.profile.goalWeightKg].compactMap { $0 }))
+                        .frame(height: 190)
+                        .accessibilityLabel("Weight over time")
+                    }
+                }
+            }
+        }
+    }
+
+    private func pace(_ now: BodyPoint) -> String {
+        guard let perWeek = Trend.perWeek(weights, asOf: store.today) else { return "7-day average. A pace shows after a few weigh-ins over two weeks." }
+        let rate = "\(perWeek < 0 ? "Down" : "Up") \(abs(perWeek).formatted(.number.precision(.fractionLength(1)))) kg a week"
+        if let g = store.profile.goalWeightKg, let day = Trend.arrival(current: now.value, goal: g, perWeek: perWeek, from: store.today) {
+            return "\(rate). At this pace you reach \(g.formatted()) kg around \(day.date().formatted(.dateTime.month(.wide).year()))."
+        }
+        return rate + "."
+    }
+
+    @ViewBuilder private var energyCard: some View {
+        if let e = EnergyCheck(days: Array(store.days.values), weights: weights, profile: store.profile, today: store.today) {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("Calorie target")
+                Card {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("You burn about \(kcal((e.burn / 10).rounded() * 10)) a day.").font(.headline)
+                        Text("Worked out from \(e.loggedDays) logged days and how your weight moved.").font(.subheadline).foregroundStyle(Color.muted)
+                        if e.isWorthChanging(store.profile.kcalTarget) {
+                            Button("Change target from \(Int(store.profile.kcalTarget)) to \(Int(e.suggested))") {
+                                var p = store.profile
+                                p.kcalTarget = e.suggested
+                                store.setProfile(p)
+                            }
+                            .buttonStyle(SoftButton())
+                        } else { Text("Your target of \(Int(store.profile.kcalTarget)) still fits.").font(.subheadline) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var fatCard: some View {
+        let scale = inRange(store.health.bodyFat), tape = inRange(navy)
+        if scale.count > 1 || tape.count > 1 {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("Body fat")
+                Card {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Chart {
+                            ForEach(scale) { p in
+                                LineMark(x: .value("Day", p.day.date(minute: 720)), y: .value("%", p.value), series: .value("Source", "Scale")).foregroundStyle(by: .value("Source", "Scale"))
+                            }
+                            ForEach(tape) { p in
+                                LineMark(x: .value("Day", p.day.date(minute: 720)), y: .value("%", p.value), series: .value("Source", "Tape")).foregroundStyle(by: .value("Source", "Tape"))
+                                PointMark(x: .value("Day", p.day.date(minute: 720)), y: .value("%", p.value)).foregroundStyle(by: .value("Source", "Tape")).symbolSize(24)
+                            }
+                        }
+                        .chartForegroundStyleScale(["Scale": Color.lavender, "Tape": Color.honey])
+                        .chartYScale(domain: span((scale + tape).map(\.value)))
+                        .frame(height: 150)
+                        Text("The scale and the tape formula measure differently. Compare each with itself.").font(.footnote).foregroundStyle(Color.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    private var summary: WeekSummary { WeekSummary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }
+
+    private var weekCard: some View {
+        let s = summary
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("This week")
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    line("Days on plan, rest included", "\(s.daysOnPlan) of \(s.elapsedDays)")
+                    line("Strength", "\(s.sessionsDone) of \(s.sessionsPlanned)")
+                    line("Cardio", "\(s.cardioDone) of \(s.cardioPlanned)")
+                    line("Dog walks", "\(s.walksDone) of \(s.walksPlanned)")
+                    line("Days logged", "\(s.loggedDays) of \(s.elapsedDays)")
+                    if let k = s.averageKcal, let p = s.averageProtein { line("Average on logged days", "\(kcal(k)), \(Int(p)) g protein") }
+                    if s.extrasKcal > 0 { line("Extras", kcal(s.extrasKcal)) }
+                    if let r = suggestion {
+                        Divider()
+                        Text(r.headline).font(.headline)
+                        ForEach(r.wins, id: \.self) { Label($0, systemImage: "checkmark").font(.subheadline) }
+                        Text(r.change).font(.subheadline)
+                    } else if DeepSeekService.shared.isConnected, s.loggedDays > 0 {
+                        Button(asking ? "Thinking" : "Suggest one change") { suggest(s) }.disabled(asking)
+                        Text("Sends only the totals above to DeepSeek.").font(.footnote).foregroundStyle(Color.muted)
+                    }
+                    if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                }
+            }
+        }
+    }
+
+    private func line(_ a: String, _ b: String) -> some View {
+        HStack { Text(a); Spacer(); Text(b).foregroundStyle(Color.muted).monospacedDigit() }.accessibilityElement(children: .combine)
+    }
+
+    private func suggest(_ s: WeekSummary) {
+        asking = true
+        problem = nil
+        Task {
+            defer { asking = false }
+            do { suggestion = try await DeepSeekService.shared.ask(AI.reviewPrompt(s.facts(target: store.profile.target)), parse: AI.parseReview) } catch { problem = error.localizedDescription }
+        }
+    }
+
+    private var measurementsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Measurements")
+            if store.measurements.isEmpty {
+                Button("Add your first measurements", systemImage: "plus") { adding = true }.buttonStyle(SoftButton())
+            } else {
+                Card {
+                    VStack(spacing: 0) {
+                        ForEach(store.measurements) { m in
+                            Button { measuring = m } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(m.day.date(minute: 720).formatted(date: .abbreviated, time: .omitted) + (m.dateEstimated ? " (about)" : ""))
+                                        Text(BodyMeasurement.fields.compactMap { f in m[keyPath: f.path].map { "\(f.name) \($0.formatted())" } }.prefix(3).joined(separator: ", "))
+                                            .font(.footnote).foregroundStyle(Color.muted)
+                                    }
+                                    Spacer()
+                                    if let w = m.weightKg { Text("\(w.formatted()) kg").foregroundStyle(Color.muted) }
+                                }
+                                .frame(minHeight: 52).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            if m.id != store.measurements.last?.id { Divider() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct MeasureSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var m: BodyMeasurement
+    private let isNew: Bool
+
+    init(existing: BodyMeasurement? = nil) {
+        isNew = existing == nil
+        _m = State(initialValue: existing ?? BodyMeasurement(day: DayKey(.now)))
+    }
+
+    private var isEmpty: Bool { m.weightKg == nil && BodyMeasurement.fields.allSatisfy { m[keyPath: $0.path] == nil } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Date", selection: Binding(get: { m.day.date(minute: 720) }, set: { m.day = DayKey($0); m.dateEstimated = false }), in: ...Date.now, displayedComponents: .date)
+                Section { OptionalNumber(title: "Weight", unit: "kg", value: $m.weightKg) } footer: { Text("Weigh-ins on your Hume scale come in through Apple Health.") }
+                Section {
+                    ForEach(BodyMeasurement.fields, id: \.name) { f in OptionalNumber(title: f.name, unit: "cm", value: Binding(get: { m[keyPath: f.path] }, set: { m[keyPath: f.path] = $0 })) }
+                } header: { Text("Tape") } footer: {
+                    if let bf = m.navyBodyFat(sex: store.profile.sex, heightCm: store.profile.heightCm) { Text("Tape formula body fat: \(bf.formatted(.number.precision(.fractionLength(1))))%") }
+                }
+                if !isNew { Button("Delete", role: .destructive) { store.deleteMeasurement(m); dismiss() } }
+            }
+            .scrollContentBackground(.hidden).background(Color.canvas)
+            .navigationTitle(isNew ? "Measurements" : "Edit measurements").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { store.setMeasurement(m); dismiss() }.disabled(isEmpty) }
+            }
+        }
+    }
+}
