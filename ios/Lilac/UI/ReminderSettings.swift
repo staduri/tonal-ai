@@ -51,11 +51,12 @@ struct SourceReminderSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name(source))
                         Text(last(source)).font(.footnote).foregroundStyle(Color.muted)
-                        if source == .tonal, let problem = store.sources.tonalProblem {
+                        if source == .tonal, store.sources.tonalSignedOutOn == nil, let problem = store.sources.tonalProblem {
                             Text("Last sync failed. \(problem)").font(.footnote).foregroundStyle(Color.rose)
                         }
                     }
                 }
+                .id(source.rawValue)
                 if options[source].on {
                     Picker("Remind me after", selection: $options[source].days) {
                         ForEach(choices([2, 3, 5, 7, 10, 14, 21, 30], options[source].days), id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
@@ -77,6 +78,7 @@ struct SourceReminderSection: View {
     }
 
     private func last(_ source: DataSource) -> String {
+        if source == .tonal, store.sources.tonalSignedOutOn != nil { return "Tonal needs you to sign in again" }
         if source == .tonal, !TonalService.shared.isConnected { return "Not connected" }
         if source != .tonal, !healthAsked { return "Apple Health isn't connected" }
         switch store.sources.last[source] ?? .unknown {
@@ -95,3 +97,49 @@ struct SourceReminderSection: View {
 
 /// A saved value that isn't on the list still shows as chosen.
 private func choices(_ usual: [Int], _ current: Int) -> [Int] { Set(usual + [current]).sorted() }
+
+/// Shown in Settings when Tonal ended the sign-in by itself.
+struct TonalSignedOutRows: View {
+    @Environment(AppStore.self) private var store
+    var signIn: () -> Void
+
+    var body: some View {
+        if store.sources.tonalSignedOutOn != nil {
+            Button(action: signIn) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tonal needs you to sign in again").fontWeight(.semibold).foregroundStyle(Color.lavender)
+                    Text("Lilac can't see your sessions until you do.").font(.footnote).foregroundStyle(Color.muted)
+                }
+            }
+            Button("Stop using Tonal") { Task { await TonalService.shared.disconnect(); store.connectionsChanged() } }.foregroundStyle(Color.lavender)
+        }
+    }
+}
+
+/// One quiet line on Today while notifications are off, until it's dismissed.
+struct RemindersOffNotice: View {
+    @Environment(AppStore.self) private var store
+    @AppStorage("notifications.noticeHidden") private var hidden = false
+
+    var body: some View {
+        if !hidden, let state = store.sources.notifications, state != .allowed {
+            HStack(spacing: 0) {
+                Button { Task { await Notifier.shared.turnOn() } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bell.slash").foregroundStyle(Color.lavender)
+                        VStack(alignment: .leading) {
+                            Text("Reminders are off").font(.subheadline.weight(.semibold))
+                            Text(state == .denied ? "Turn on notifications in iPhone Settings to get them." : "Turn on notifications to get them.")
+                                .font(.footnote).foregroundStyle(Color.muted)
+                        }
+                        Spacer()
+                    }
+                    .contentShape(.rect)
+                }
+                Button { hidden = true } label: { Image(systemName: "xmark").font(.footnote).foregroundStyle(Color.muted).frame(width: 44, height: 44).contentShape(.rect) }
+                    .accessibilityLabel("Hide this notice")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}

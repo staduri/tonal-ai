@@ -24,7 +24,8 @@ struct TodayView: View {
             switch r.place {
             case .meal(let slot): opened = slot
             case .measure: sheet = .measure
-            case .settings: sheet = .settings
+            case .sources: sheet = .sources
+            case .tonalSignIn: if !TonalService.shared.isConnected { sheet = .tonal }
             // An empty day has nothing to close out, only things to add.
             case .closeOut: sheet = NextUpEngine.isEmpty(store.day(r.day)) ? .extras : .closeOut
             default: break
@@ -37,7 +38,7 @@ struct TodayView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
-    enum Sheet: String, Identifiable { case settings, extras, measure, closeOut, build; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, sources, tonal, extras, measure, closeOut, build; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
 
@@ -67,6 +68,8 @@ struct TodayView: View {
             .sheet(item: $sheet) { s in
                 switch s {
                 case .settings: SettingsView()
+                case .sources: SettingsView(showsSources: true)
+                case .tonal: SignInSheet(service: .tonal).onDisappear { Task { await store.refresh() } }
                 case .extras: ExtrasSheet(day: sheetDay)
                 case .measure: MeasureSheet()
                 case .closeOut: CloseOutSheet(day: sheetDay)
@@ -78,6 +81,10 @@ struct TodayView: View {
 
     @ViewBuilder private var notices: some View {
         let _ = store.connectionsVersion
+        if store.sources.tonalSignedOutOn != nil {
+            notice("Tonal needs you to sign in again", "Lilac can't see your sessions until you do.", "dumbbell", opens: .tonal)
+        }
+        RemindersOffNotice()
         if !backup.isOn {
             notice("No backup yet", "Pick a folder so your log survives a lost phone.", "externaldrive.badge.exclamationmark")
         } else if backup.isLate || backup.lastError != nil {
@@ -87,8 +94,8 @@ struct TodayView: View {
         }
     }
 
-    private func notice(_ title: String, _ detail: String, _ symbol: String) -> some View {
-        Button { show(.settings) } label: {
+    private func notice(_ title: String, _ detail: String, _ symbol: String, opens: Sheet = .settings) -> some View {
+        Button { show(opens) } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol).foregroundStyle(Color.lavender)
                 VStack(alignment: .leading) {
