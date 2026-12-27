@@ -1,0 +1,62 @@
+---
+name: six-prompt-ui-polish
+description: Polish an existing screen with six ordered design prompts (hierarchy, 8-point grid, four-size type scale, full-bleed hero, layered glass, ambient light) without changing its data or features. Use whenever a Lilac screen, sheet or flow is designed, restyled or reviewed, or someone asks to make a UI look better, modern or less flat.
+---
+
+# Six-Prompt UI Polish
+
+## Use this instead of "make it modern"
+
+- Never ask an AI design or coding tool to "make it modern" and stop there. That produces a generic result.
+
+- Apply the six prompts below in order, one at a time, and check the screen after each one before moving to the next.
+
+- Keep the same app, the same data and the same features throughout. Change only the design.
+
+- Adapt each prompt to the screen in front of you. Name the actual hero number, image and details for that screen instead of copying the flight example word for word.
+
+## The six prompts
+
+- Prompt 1, visual hierarchy. "Apply visual hierarchy so the one number or fact the user needs first is the largest and clearest thing on the screen, and everything else is visibly secondary to it."
+
+- Prompt 2, 8-point grid. "Put all spacing, padding and margins on an 8-point grid so every element has room to breathe and nothing sits at a random distance from anything else."
+
+- Prompt 3, type scale. "Replace the current font sizes with a strict type scale of four sizes only, and assign every text element to one of those four sizes."
+
+- Prompt 4, full-bleed hero. "Add a full-bleed hero image that fills the top of the screen edge to edge and puts the user right inside the scene, instead of a small boxed image or a flat header."
+
+- Prompt 5, layered glass. "Float the detail cards and secondary information on top of the hero as layered glass panels with a soft blur, so the details sit above the image instead of beside it."
+
+- Prompt 6, ambient light. "Add ambient light and soft gradients that match the hero image, so the screen feels lit by the scene itself instead of flatly lit."
+
+## Apply them well
+
+- Start from the existing screen and screenshot or render it first, so the before state is on record.
+
+- Run prompt 1 first and confirm the hero number or fact reads first at a glance, before touching spacing or type.
+
+- Run prompts 2 and 3 together only after hierarchy is settled, since grid and type changes can undo a hierarchy that was working.
+
+- Add the hero, glass and ambient light last. They fix flatness, and they hide spacing and type problems if they go in first.
+
+- Keep text on glass panels readable. Raise the blur or darken the panel behind text before reducing the text size.
+
+- Check that no data was lost, renamed or reordered in a way that changes its meaning, and that every button and value from the original screen is still present.
+
+## Present the result
+
+- Show the before and after side by side with the same data in both.
+
+- Name which of the six prompts changed what, in one short line each.
+
+- Call out any prompt that did not fit the screen and what you did instead, rather than forcing it.
+
+## Worked example
+
+- A flight tracker screen started flat, with the time left buried among speed, altitude, temperature, seat and baggage details.
+
+- Visual hierarchy put "London in 2h 14m" first. The 8-point grid and the four-size type scale cleaned up the detail rows.
+
+- A full-bleed hero put the user behind the plane, layered glass floated the flight details on top, and ambient light made the screen feel like a window seat.
+
+- Source reel by @zeeuiux on Instagram, https://www.instagram.com/reel/DhbUZHMgvhZ/
