@@ -45,3 +45,8 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-24 | The creator's draft and the day's workout differ? | The day's version wins | main session, after the engineer's review |
 | 2026-12-24 | How strict is an allergy? | Any food named in it is left out, even if that leaves out too much | main session, after the engineer's review |
 | 2026-12-24 | How many copies from before a restore are kept? | The last 10, listed by date | main session, after the engineer's review |
+| 2026-12-27 | How do the six polish prompts fit Lilac? | Drawn sky behind Today, Welcome, Week done and the weekly summary; a faint tint on the other tabs; forms get only hierarchy, grid and type | lilac-pm |
+| 2026-12-27 | Photos for the hero? | No. Drawn in SwiftUI, so it works offline and never shows food or workouts that aren't theirs | lilac-pm |
+| 2026-12-27 | Which text sizes? | Four: title (one per screen), title3, body, footnote. The share picture, widget, symbols, charts and system controls stay outside | lilac-pm |
+| 2026-12-27 | A tap on Next up logs the wrong thing? | "Undo" sits under the card for 10 seconds, and a new card ignores taps for 0.7 seconds | lilac-pm |
+| 2026-12-28 | Which spacing? | 8, 16 and 24 only: 8 inside a group, 24 between groups, one 16 margin, 16 card padding, and at least 48 tall for anything tapped. This replaces 44 and any 4 or 32 | owner, in the skill |
