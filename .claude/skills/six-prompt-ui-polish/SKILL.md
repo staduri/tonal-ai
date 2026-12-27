@@ -60,3 +60,9 @@ description: Polish an existing screen with six ordered design prompts (hierarch
 - A full-bleed hero put the user behind the plane, layered glass floated the flight details on top, and ambient light made the screen feel like a window seat.
 
 - Source reel by @zeeuiux on Instagram, https://www.instagram.com/reel/DhbUZHMgvhZ/
+
+## Learned on Lilac
+
+One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-after-pr.sh`) asks for this after every pull request. The six prompts above are the owner's words, so add here and leave those alone.
+
+- Before the first pass, Lilac's screens had about 40 different font settings, and gaps of 5, 7, 10, 14 and 18. List them with `grep -rhoE '\.font\([^)]*\)*' ios/Lilac/UI | sort | uniq -c` before prompts 2 and 3, and again after.
