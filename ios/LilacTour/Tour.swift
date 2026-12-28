@@ -121,14 +121,22 @@ final class Tour: TourCase {
 
 /// Flows that take more than one screen.
 final class Flows: TourCase {
+    /// Searches first, so the food is on screen at any text size.
+    func search(_ text: String) {
+        let field = app.searchFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 4))
+        field.tap()
+        let clear = field.buttons["Clear text"]
+        if clear.exists { clear.tap() }
+        field.typeText(text)
+    }
+
     func testPickingFoodsTicksThemWithAnAmount() {
         open("add-food")
+        search("Banana")
         tap("Banana")
         XCTAssert(app.buttons["Add 1 and fit amounts"].waitForExistence(timeout: 4), "One tap ticks it")
-        tap("Apple")
-        XCTAssert(app.buttons["Add 2 and fit amounts"].waitForExistence(timeout: 4))
         XCTAssert(app.buttons["Add as they are"].exists)
-        shot("add-food-picked")
         tapStarting("Change amount of Banana")
         // With the Mac's keyboard attached the simulator shows none, so focus is what counts.
         let field = app.textFields.firstMatch
@@ -137,7 +145,12 @@ final class Flows: TourCase {
         shot("amount-page")
         XCTAssert(app.buttons["Use this amount"].firstMatch.isHittable, "The button should stay above the keyboard")
         app.buttons["Use this amount"].firstMatch.doubleTap()
-        XCTAssert(app.buttons["Add 2 and fit amounts"].waitForExistence(timeout: 4), "Back on the list with both still ticked")
+        XCTAssert(app.buttons["Add 1 and fit amounts"].waitForExistence(timeout: 4), "Back on the list, still ticked")
+        search("Apple")
+        tap("Apple")
+        XCTAssert(app.buttons["Add 2 and fit amounts"].waitForExistence(timeout: 4))
+        shot("add-food-picked")
+        search("Banana")
         tap("Banana")
         XCTAssert(app.buttons["Add 1 and fit amounts"].waitForExistence(timeout: 4), "A second tap unticks it")
     }
