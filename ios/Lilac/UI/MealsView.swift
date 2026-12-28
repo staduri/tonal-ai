@@ -66,6 +66,7 @@ struct MealsView: View {
             if !open.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Button("Plan the empty meals", systemImage: "wand.and.stars") {
+                        guard !store.knownFoods.isEmpty else { return }
                         switch store.planEmptyMeals(on: day) {
                         case .planned(let step):
                             (planned, planNote) = (step, nil)
@@ -74,7 +75,8 @@ struct MealsView: View {
                         }
                     }
                     .buttonStyle(SoftButton())
-                    Text(planNote ?? "From your foods, for \(open.map { $0.name.lowercased() }.formatted()). Nothing else changes.")
+                    .disabled(store.knownFoods.isEmpty)
+                    Text(planNote ?? (store.knownFoods.isEmpty ? AppStore.noFoodsToPlan : "From your foods, for \(open.map { $0.name.lowercased() }.formatted()). Nothing else changes."))
                         .font(.small).foregroundStyle(Color.muted)
                 }
             }
@@ -231,9 +233,11 @@ struct FitLine: View {
     var total: Macros
     var fit: () -> Void
 
-    private func numbers(_ got: Macros, _ goal: Macros) -> String {
-        "\(Int(got.kcal.rounded()).formatted()) of \(Int(goal.kcal.rounded()).formatted()) kcal, \(Int(got.protein.rounded())) of \(Int(goal.protein.rounded())) g protein"
+    static func numbers(_ got: Macros, _ goal: Macros) -> String {
+        func n(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0))) }
+        return "\(n(got.kcal)) of \(n(goal.kcal)) kcal, \(n(got.protein)) of \(n(goal.protein)) g protein"
     }
+    private func numbers(_ got: Macros, _ goal: Macros) -> String { Self.numbers(got, goal) }
 
     var body: some View {
         switch result {
@@ -246,7 +250,7 @@ struct FitLine: View {
                 Text("Fits \(name): \(numbers(total, t.goal))").font(.small).foregroundStyle(Color.muted)
             } else if t.changes {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Off \(name)'s share: \(numbers(total, t.goal))").font(.small).foregroundStyle(Color.muted)
+                    Text("\(slot.name)'s share: \(numbers(total, t.goal))").font(.small).foregroundStyle(Color.muted)
                     Button("Fit amounts", action: fit).font(.strong).frame(minHeight: Space.touch)
                 }
             } else {

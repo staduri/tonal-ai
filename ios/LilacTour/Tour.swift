@@ -146,9 +146,9 @@ final class Flows: TourCase {
         open("meal-fit")
         shot("meal-fit-before")
         tap("Fit amounts", wait: 6)
-        XCTAssert(app.staticTexts["Amounts fitted"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Fits lunch'")).firstMatch.waitForExistence(timeout: 3))
         shot("meal-fitted")
-        tap("Undo, Amounts fitted")
+        tapStarting("Undo, Fits lunch")
         XCTAssert(app.buttons["Fit amounts"].waitForExistence(timeout: 3), "Undo should bring the old amounts back")
     }
 

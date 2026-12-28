@@ -181,7 +181,7 @@ struct AddFoodSheet: View {
             picks.remove(at: i)
             return
         }
-        let start = store.lastAmount(of: f, in: slot, before: day) ?? MealPlanner.typicalAmount(of: f)
+        let start = store.lastAmount(of: f, in: slot, upTo: day) ?? MealPlanner.typicalAmount(of: f)
         picks.append(Pick(food: f, amount: start))
     }
 

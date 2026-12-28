@@ -275,14 +275,15 @@ public struct MealPlanner: Sendable {
     struct Tuned { var choice: MealChoice, score: Double, fits: Bool }
 
     /// Moves portions a step at a time, within what fits on a plate, until the day adds up as well as it can.
-    /// `widen` stretches each food's limits to take in the amount it starts at, so a large plate isn't cut down first.
-    static func tuned(_ choice: MealChoice, _ task: MealTask, widen: Bool = false) -> Tuned {
+    /// `keep` is how much moving away from the starting amounts costs. `bound` may change each food's limits from the amount it starts at, such as stretching them to take that amount in,
+    /// so a large plate isn't cut down before tuning starts.
+    static func tuned(_ choice: MealChoice, _ task: MealTask, keep: Double = 0.05, bound: ((inout Portion, Double) -> Void)? = nil) -> Tuned {
         struct Row { var slot: Int, food: Food, per: Macros, size: Portion, wanted: Double, amount: Double }
         let slotShare = task.slots.map { Self.shares[$0]! }, allShares = slotShare.reduce(0, +)
         var rows = task.slots.enumerated().flatMap { s, slot in
             (choice[slot] ?? []).map { p in
                 var size = Portion(p.food)
-                if widen { (size.least, size.most) = (min(size.least, p.amount), max(size.most, p.amount)) }
+                bound?(&size, p.amount)
                 let a = size.fit(p.amount)
                 return Row(slot: s, food: p.food, per: p.food.macros * (1 / p.food.quantity), size: size, wanted: a, amount: a)
             }
@@ -297,7 +298,7 @@ public struct MealPlanner: Sendable {
                 bySlot[r.slot] += m.kcal
                 strange += off(r.amount, r.wanted, r.size.step)
             }
-            var out = 400 * off(sum.kcal, goal.kcal, 1) + 4 * off(sum.carbs, goal.carbs, 20) + 4 * off(sum.fat, goal.fat, 10) + 0.05 * strange
+            var out = 400 * off(sum.kcal, goal.kcal, 1) + 4 * off(sum.carbs, goal.carbs, 20) + 4 * off(sum.fat, goal.fat, 10) + keep * strange
             out += (sum.protein < goal.protein ? 200 : 4) * off(sum.protein, goal.protein, 10)
             for (i, k) in bySlot.enumerated() { let d = k / goal.kcal - slotShare[i] / allShares; out += 6 * d * d }
             return out

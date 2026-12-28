@@ -89,6 +89,13 @@ private func applied(_ meal: Meal, _ t: MealTune) -> Meal {
         #expect(MealPlanner.tune(Meal(slot: .lunch, items: [rice]), target: Macros(kcal: .nan)) == .failure(.underLowest))
     }
 
+    @Test func aSnackOnASmallDayCanStillBeFitted() throws {
+        let big = item("Greek Yogurt", 300, kcal: 73, protein: 10, carbs: 4, fat: 2)
+        let t = try tuned(Meal(slot: .snack, items: [big]), Macros(kcal: 1200, protein: 90, carbs: 120, fat: 40))
+        #expect(t.fits)
+        #expect(try #require(t.amounts[big.id]) < 300)
+    }
+
     @Test func tuneNoRoom() {
         var big = item("Granola", 120, kcal: 400, protein: 10, carbs: 60, fat: 15)
         big.eaten = 120
@@ -122,6 +129,18 @@ private func applied(_ meal: Meal, _ t: MealTune) -> Meal {
         #expect(a.items.map { x.amounts[$0.id] } == b.items.map { y.amounts[$0.id] })
         // Once fitted, fitting again changes nothing.
         #expect(!(try tuned(applied(a, x))).changes)
+    }
+
+    @Test func aMealThatCannotFitMovesLittleAndOnlyOnce() throws {
+        // A 40%-protein day: dinner needs 70 g of protein that these foods can't give without an absurd plate.
+        let meal = Meal(slot: .dinner, items: [item("Potatoes", 300, kcal: 87, protein: 1.9, carbs: 20, fat: 0.1),
+                                               item("Salmon", 150, kcal: 208, protein: 20, fat: 13),
+                                               item("Broccoli", 150, kcal: 35, protein: 2.8, carbs: 7, fat: 0.4),
+                                               item("Olive Oil", 10, kcal: 88, fat: 10, per: 10)])
+        let t = try tuned(meal, Macros(kcal: 2000, protein: 200, carbs: 150, fat: 67))
+        #expect(!t.fits && !t.changes, "These foods can't fit, so nothing moves")
+        let again = try tuned(applied(meal, t), Macros(kcal: 2000, protein: 200, carbs: 150, fat: 67))
+        #expect(!again.changes, "Fitting twice must change nothing")
     }
 
     @Test func applyStopsWhenTheMealChangedSince() throws {

@@ -81,7 +81,11 @@ struct DemoScreen: View {
         case "plan": PlanWeekView(week: today.weekStart.adding(7))
         case "usuals": NavigationStack { UsualsView() }
         case "add-food": AddFoodSheet(title: "Add to lunch", slot: .lunch, day: today) { _, _ in }
-        case "meal-fit": MealSheet(day: today.adding(1), slot: .dinner)
+        case "meal-fit":
+            // Tomorrow's lunch with a heavy hand on the pasta, so it is over its share.
+            MealSheet(day: today.adding(1), slot: .lunch).task {
+                store.edit(today.adding(1)) { $0.update(.lunch) { if !$0.items.isEmpty, $0.items[0].quantity == 90 { $0.items[0].setQuantity(150) } } }
+            }
         case "meals-empty":
             // Today's later meals emptied, as on a new install that only plans meals.
             MealsView().task {

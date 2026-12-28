@@ -56,22 +56,34 @@ public extension MealPlanner {
         let kept = total(Meal(slot: meal.slot, items: meal.items.filter { !canTune($0) }))
         func left(_ p: KeyPath<Macros, Double>) -> Double { max(0, goal[keyPath: p] - kept[keyPath: p]) }
         let room = Macros(kcal: left(\.kcal), protein: left(\.protein), carbs: left(\.carbs), fat: left(\.fat))
-        guard room.kcal >= 150 else { return .failure(.noRoom) }
+        // A snack on a small day is under 150 kcal, so the floor follows the share.
+        guard room.kcal >= min(150, goal.kcal * 0.5) else { return .failure(.noRoom) }
         let from = Dictionary(rows.map { ($0.id, $0.quantity) }, uniquingKeysWith: { a, _ in a })
         let now = total(meal)
         guard !rows.isEmpty, !meets(now, goal) else { return .success(MealTune(amounts: from, got: now, goal: goal, fits: meets(now, goal), from: from)) }
 
-        let picks = rows.map { FoodPick(food: Food(id: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit, macros: $0.macros), amount: $0.quantity) }
         let task = MealTask(day: DayKey(year: 2000, month: 1, day: 1), slots: [meal.slot], goal: room)
-        let tuned = tuned([meal.slot: picks], task, widen: true).choice[meal.slot] ?? []
-        guard tuned.count == rows.count else { return .success(MealTune(amounts: from, got: now, goal: goal, fits: false, from: from)) }
-        let amounts = Dictionary(zip(rows, tuned).map { ($0.id, $1.amount) }, uniquingKeysWith: { a, _ in a })
-        let got = kept + tuned.map { $0.food.macros(for: $0.amount) }.total
-        // Moving every amount and landing further off helps nobody.
-        if !meets(got, goal), abs(got.kcal - goal.kcal) > abs(now.kcal - goal.kcal), got.protein <= now.protein {
-            return .success(MealTune(amounts: from, got: now, goal: goal, fits: false, from: from))
+        let picks = rows.map { FoodPick(food: Food(id: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit, macros: $0.macros), amount: $0.quantity) }
+        func widen(_ size: inout Portion, _ a: Double) { (size.least, size.most) = (min(size.least, a), max(size.most, a)) }
+        // The smallest change that fits: first holding hard to the person's amounts, then less.
+        var out: [FoodPick] = [], got = now
+        for keep in [4.0, 1, 0.05] {
+            out = tuned([meal.slot: picks], task, keep: keep, bound: widen).choice[meal.slot] ?? []
+            got = kept + out.map { $0.food.macros(for: $0.amount) }.total
+            if meets(got, goal) { break }
         }
-        return .success(MealTune(amounts: amounts, got: got, goal: goal, fits: meets(got, goal), from: from))
+        // A meal these foods can't fit keeps its amounts. Moving everything and still missing makes a plate nobody
+        // would eat, and adding a food is the better advice. It also means fitting twice never moves anything.
+        guard out.count == rows.count, meets(got, goal) else { return .success(MealTune(amounts: from, got: now, goal: goal, fits: false, from: from)) }
+        let amounts = zip(rows, out).map { r, p in
+            // A food the search never moved keeps its exact amount, not one rounded to the step.
+            var size = Portion(p.food)
+            widen(&size, r.quantity)
+            return p.amount == size.fit(r.quantity) ? r.quantity : p.amount
+        }
+        let result = Dictionary(zip(rows, amounts).map { ($0.id, $1) }, uniquingKeysWith: { a, _ in a })
+        let final = kept + zip(rows, amounts).map { $0.macros * ($1 / $0.quantity) }.total
+        return .success(MealTune(amounts: result, got: final, goal: goal, fits: meets(final, goal), from: from))
     }
 }
 
