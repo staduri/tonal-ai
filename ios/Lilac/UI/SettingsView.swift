@@ -72,7 +72,6 @@ private struct SettingsList: View {
                 Spacer(minLength: 8)
                 if let state { Text(state).font(.small).foregroundStyle(Color.muted).multilineTextAlignment(.trailing) }
             }
-            .frame(minHeight: Space.touch)
         }
     }
 }
