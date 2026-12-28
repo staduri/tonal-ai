@@ -101,7 +101,7 @@ final class Tour: TourCase {
     func testMoreScreens() {
         for name in ["settings-targets", "settings-connections", "settings-notifications", "settings-times", "settings-backups", "settings-ai", "settings-about",
                      "recovery-key", "restore", "sign-in", "sign-in-nuven", "history-day", "summary", "share", "plan", "add-food", "food-form", "amount",
-                     "weight", "nuven", "day-meals", "workout-editor", "creator", "tonal-browse", "build", "photo", "week-done", "cannot-open"] {
+                     "weight", "nuven", "day-meals", "workout-editor", "creator", "tonal-browse", "build", "photo", "week-done", "cannot-open", "loading", "loading-list"] {
             open(name)
             shot(name)
             XCTAssertFalse(app.staticTexts["No screen called \(name)"].exists)

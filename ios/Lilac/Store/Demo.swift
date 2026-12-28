@@ -93,6 +93,13 @@ struct DemoScreen: View {
         case "photo": PhotoCaptureView(angle: .front, shot: nil) { _ in }
         case "week-done": WeekDoneView(sessions: 5)
         case "cannot-open": CouldNotOpenView()
+        // Loading placeholders, which real data replaces too quickly to photograph.
+        case "loading":
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) { TrendsPlaceholder(); SummaryPlaceholder(); OptionPlaceholders() }.padding(Space.edge)
+            }
+            .background(Color.canvas)
+        case "loading-list": NavigationStack { CardList { Section("Suggested by Tonal") { LoadingRow {} } }.scrollContentBackground(.hidden).background(Color.canvas) }
         default: Text("No screen called \(name)")
         }
     }

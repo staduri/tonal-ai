@@ -110,7 +110,7 @@ struct TonalBrowseView: View {
     }
 }
 
-private struct TonalRow: View {
+struct TonalRow: View {
     var title: String
     var detail: String
     var body: some View {
@@ -122,7 +122,7 @@ private struct TonalRow: View {
     }
 }
 
-private struct LoadingRow: View {
+struct LoadingRow: View {
     var problem: String?
     var retry: () -> Void
     var body: some View {
@@ -130,7 +130,8 @@ private struct LoadingRow: View {
             Text(problem).foregroundStyle(Color.muted)
             Button("Try again", action: retry)
         } else {
-            HStack { Text("Loading").foregroundStyle(Color.muted); Spacer(); ProgressView() }
+            // Rows shaped like the ones on their way, so the list doesn't jump when they arrive.
+            ForEach(0..<3, id: \.self) { _ in TonalRow(title: "Tonal workout name", detail: "Today, 30 min").skeleton("Loading from Tonal") }
         }
     }
 }
