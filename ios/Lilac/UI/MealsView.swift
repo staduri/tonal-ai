@@ -4,7 +4,7 @@ import SwiftUI
 struct MealsView: View {
     @Environment(AppStore.self) private var store
     @State private var day = DayKey(.now)
-    @State private var extras = false
+    @State private var extras: DayKey?
     @State private var importing = false
 
     private var record: DayRecord { store.day(day) }
@@ -30,7 +30,7 @@ struct MealsView: View {
                     Button("Bring in a Nuven meal", systemImage: "square.and.arrow.down") { importing = true }
                 }
             }
-            .sheet(isPresented: $extras) { ExtrasSheet(day: day) }
+            .sheet(item: $extras) { ExtrasSheet(day: $0) }
             .sheet(isPresented: $importing) { NuvenImportView(day: day) }
         }
         .onChange(of: store.today) { old, new in if day == old { day = new } }
@@ -58,7 +58,7 @@ struct MealsView: View {
                     }
                 }
             }
-            Button("Add something extra", systemImage: "plus") { extras = true }.buttonStyle(SoftButton())
+            Button("Add something extra", systemImage: "plus") { extras = day }.buttonStyle(SoftButton())
         }
     }
 }
@@ -68,7 +68,7 @@ struct MealSection: View {
     @Environment(AppStore.self) private var store
     var day: DayKey
     var meal: Meal
-    @State private var adding = false
+    @State private var adding: DayKey?
 
     private var usual: Meal? { store.usualWeek.meals.first { $0.slot == meal.slot } }
     private func makeUsual() {
@@ -92,7 +92,7 @@ struct MealSection: View {
                     Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.font(.strong).frame(minHeight: Space.touch)
                 }
                 Menu {
-                    Button("Add an ingredient", systemImage: "plus") { adding = true }
+                    Button("Add an ingredient", systemImage: "plus") { adding = day }
                     if meal.skipped {
                         Button("Not skipped", systemImage: "arrow.uturn.backward") { store.edit(day) { $0.update(meal.slot) { $0.skipped = false } } }
                     } else if !meal.isSettled {
@@ -113,7 +113,7 @@ struct MealSection: View {
                     .accessibilityLabel("\(meal.slot.name) options")
             }
             if meal.items.isEmpty {
-                Button("Add an ingredient", systemImage: "plus") { adding = true }.buttonStyle(SoftButton())
+                Button("Add an ingredient", systemImage: "plus") { adding = day }.buttonStyle(SoftButton())
             } else {
                 Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
                 if meal.skipped { Text("Skipped").font(.small).foregroundStyle(Color.muted) }
@@ -123,7 +123,8 @@ struct MealSection: View {
                 }
             }
         }
-        .sheet(isPresented: $adding) {
+        // The day it was opened for: midnight can pass while foods are being added.
+        .sheet(item: $adding) { day in
             AddFoodSheet(title: "Add to \(meal.slot.name.lowercased())") { item in
                 store.edit(day) { $0.update(meal.slot) { $0.items.append(item); $0.skipped = false } }
             }
@@ -174,7 +175,7 @@ struct DayStrip: View {
                 Button { day = d } label: {
                     VStack(spacing: 8) {
                         Text(d.weekday.short.prefix(1)).font(.small).foregroundStyle(d == day ? Color.onLavender : Color.muted)
-                        Text("\(d.day)").font(.body.weight(d == store.today ? .bold : .regular))
+                        Text("\(d.day)").font(.body.weight(d == store.today ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.5)
                             .foregroundStyle(d == day ? Color.onLavender : d == store.today ? Color.lavender : Color.ink)
                     }
                     .frame(maxWidth: .infinity, minHeight: Space.touch)

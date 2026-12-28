@@ -423,6 +423,7 @@ private struct AmountPage: View {
     var food: Food
     var add: (Double) -> Void
     @State private var value: Double?
+    @State private var isAdded = false
     @FocusState private var typing: Bool
 
     init(food: Food, add: @escaping (Double) -> Void) {
@@ -439,7 +440,12 @@ private struct AmountPage: View {
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle(food.name).navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            Button("Add") { if let value { add(value) } }.buttonStyle(FilledButton()).disabled((value ?? 0) <= 0).padding(Space.edge)
+            Button("Add") {
+                guard let value, !isAdded else { return }
+                isAdded = true
+                add(value)
+            }
+            .buttonStyle(FilledButton()).disabled((value ?? 0) <= 0).padding(Space.edge)
         }
         .onAppear { typing = true }
     }

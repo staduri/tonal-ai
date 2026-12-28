@@ -98,6 +98,8 @@ struct AddFoodSheet: View {
             }
             .foodSteps($path) { f, quantity in
                 add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity), estimated: f.estimated))
+                // The alert about a failed save opens under this sheet, so get out of its way.
+                guard store.problem == nil else { return dismiss() }
                 // A meal is rarely one food, so stay here for the next one.
                 added.append(f.name)
                 (search, path) = ("", [])

@@ -34,7 +34,7 @@ struct WeekView: View {
                         Button { start = start.adding(-7) } label: { Image(systemName: "chevron.left").frame(width: Space.touch, height: Space.touch) }.accessibilityLabel("Previous week")
                         Spacer()
                         VStack(spacing: 0) {
-                            Text("\(start.brief) to \(start.adding(6).brief)").font(.hero).lineLimit(1).minimumScaleFactor(0.6)
+                            Text("\(start.brief) to \(start.adding(6).brief)").font(.hero).lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.6)
                             Text(reviewed ? "Planned" : isPast ? "Past week" : isEmpty ? "Nothing planned yet" : "Your usual week, not checked yet").font(.small).foregroundStyle(Color.muted)
                         }
                         .multilineTextAlignment(.center)
@@ -67,7 +67,7 @@ struct WeekView: View {
             }
             .sheet(item: $sharing) { ShareCardView(subject: $0) }
             .sheet(isPresented: $library) { WorkoutLibraryView() }
-            .sheet(isPresented: $shopping) { ShoppingListView(days: records.filter { $0.day >= store.today }) }
+            .sheet(isPresented: $shopping) { ShoppingListView(days: records.filter { $0.day >= store.today }).id(start) }
             .sheet(item: $editing) { EditDayView(day: $0) }
             .sheet(isPresented: $building) { BuildWorkoutsView(days: toBuild.map(\.day)) }
             .sheet(isPresented: $planning) { PlanWeekView(week: start) }
@@ -402,20 +402,31 @@ private struct ActivityEditor: View {
 struct ShoppingListView: View {
     @Environment(\.dismiss) private var dismiss
     var days: [DayRecord]
-    @State private var have: Set<String>
+    /// What was ticked and how much of it, so needing more later brings it back.
+    @State private var have: [String: Double]
 
-    /// The week comes first, so another week's ticks are never shown.
+    /// One entry per week.
     private static let key = "shopping.have"
-    private var week: String { days.first?.day.weekStart.description ?? "" }
+    private static var saved: [String: [String: Double]] { UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]] ?? [:] }
+    private let week: String
 
     init(days: [DayRecord]) {
         self.days = days
-        let kept = UserDefaults.standard.stringArray(forKey: Self.key) ?? []
-        _have = State(initialValue: kept.first == days.first?.day.weekStart.description ? Set(kept.dropFirst()) : [])
+        week = days.first?.day.weekStart.description ?? ""
+        _have = State(initialValue: Self.saved[week] ?? [:])
     }
 
     private var items: [ShoppingItem] { ShoppingItem.list(for: days) }
-    private var needed: [ShoppingItem] { items.filter { !have.contains($0.id) } }
+    private var needed: [ShoppingItem] { items.filter { !has($0) } }
+    private func has(_ i: ShoppingItem) -> Bool { have[i.id].map { i.quantity <= $0 } ?? false }
+    private func toggle(_ i: ShoppingItem) {
+        have[i.id] = has(i) ? nil : i.quantity
+        // ISO dates sort by time, so this drops the weeks that are over.
+        let now = DayKey(.now).weekStart.description
+        var all = Self.saved.filter { $0.key >= now }
+        all[week] = have
+        UserDefaults.standard.set(all, forKey: Self.key)
+    }
 
     var body: some View {
         NavigationStack {
@@ -423,22 +434,21 @@ struct ShoppingListView: View {
                 if items.isEmpty { Text("No meals are planned for the rest of this week.").foregroundStyle(Color.muted) }
                 Section {
                     ForEach(items) { i in
-                        Button { if have.remove(i.id) == nil { have.insert(i.id) } } label: {
+                        Button { toggle(i) } label: {
                             HStack(spacing: 8) {
-                                CheckMark(on: have.contains(i.id))
-                                Text(i.name).strikethrough(have.contains(i.id))
+                                CheckMark(on: has(i))
+                                Text(i.name).strikethrough(has(i))
                                 Spacer()
                                 Text(i.amount).foregroundStyle(Color.muted).monospacedDigit()
                             }
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityValue(have.contains(i.id) ? "Have it" : "Needed")
+                        .accessibilityValue(has(i) ? "Have it" : "Needed")
                     }
                 } footer: { if !items.isEmpty { Text("For one person, \(days.first?.day.brief ?? "") to \(days.last?.day.brief ?? ""). Tick what you already have, then share the rest.") } }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
-            .onChange(of: have) { UserDefaults.standard.set([week] + have.sorted(), forKey: Self.key) }
             .navigationTitle("Shopping list").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
