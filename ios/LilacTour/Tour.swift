@@ -13,6 +13,12 @@ class TourCase: XCTestCase {
         app.launch()
     }
 
+    func open(_ screen: String, _ more: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-demoMinute", "765", "-demoScreen", screen] + more
+        app.launch()
+    }
+
     func shot(_ name: String) {
         Thread.sleep(forTimeInterval: 0.8)
         guard let dir = ProcessInfo.processInfo.environment["SHOTS"] else { return }
@@ -85,6 +91,31 @@ final class Tour: TourCase {
     func testWelcome() {
         launch(demo: false)
         shot("welcome")
+    }
+
+    func testHours() {
+        launch(minute: 450); shot("today-morning")
+        launch(minute: 1100); shot("today-6pm")
+    }
+
+    func testMoreScreens() {
+        for name in ["settings-targets", "settings-connections", "settings-notifications", "settings-times", "settings-backups", "settings-ai", "settings-about",
+                     "recovery-key", "restore", "sign-in", "sign-in-nuven", "history-day", "summary", "share", "plan", "add-food", "food-form", "amount",
+                     "weight", "nuven", "day-meals", "workout-editor", "creator", "tonal-browse", "build", "photo", "week-done", "cannot-open"] {
+            open(name)
+            shot(name)
+            XCTAssertFalse(app.staticTexts["No screen called \(name)"].exists)
+        }
+        open("summary"); app.swipeUp(); shot("summary-2")
+        open("history-day"); app.swipeUp(); shot("history-day-2")
+        open("workout-editor"); app.swipeUp(); shot("workout-editor-2")
+    }
+
+    func testSetup() {
+        for step in 1...7 {
+            open("setup", ["-demoStep", "\(step)"])
+            shot("setup-\(step)")
+        }
     }
 }
 

@@ -1,0 +1,57 @@
+name: Lilac
+# Tests Lilac's logic, then taps through the app in the iPhone simulator with made-up data.
+# The pictures replace the ones on the lilac-screenshots branch. No keys, no signing, no uploads.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["ios/**", ".github/workflows/lilac.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: lilac-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Logic tests
+        working-directory: ios/LilacCore
+        run: swift test
+      - name: Build
+        working-directory: ios
+        run: |
+          mkdir -p shots
+          xcodebuild -version | tee shots/log.txt
+          command -v xcodegen || brew install --quiet xcodegen
+          xcodegen generate --quiet
+          set -o pipefail
+          xcodebuild build-for-testing -quiet -project Lilac.xcodeproj -scheme Lilac -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: (var|imm|unused)" | sort -u | tee -a shots/log.txt || true
+          ls build/Build/Products/*.xctestrun
+      - name: Tour
+        working-directory: ios
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17 Pro")] | last | .udid')
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          tour() { TEST_RUNNER_SHOTS="$PWD/shots/$1" xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun -destination "id=$id" "${@:2}" > "tour-$1.log" 2>&1 || failed=1
+            { echo "== $1"; grep -E "error:|Test Case.*(passed|failed)|TEST EXECUTE|Testing failed" "tour-$1.log"; } | tee -a shots/log.txt; }
+          tour light
+          xcrun simctl ui "$id" appearance dark
+          tour dark -only-testing:LilacTour/Tour
+          xcrun simctl ui "$id" appearance light
+          xcrun simctl ui "$id" content_size accessibility-large
+          tour big -only-testing:LilacTour/Tour/testTabs -only-testing:LilacTour/Tour/testWelcome
+          exit ${failed:-0}
+      - name: Keep the pictures
+        if: always()
+        working-directory: ios/shots
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          find . -name '*.png' -exec sips --resampleWidth 603 {} \; >/dev/null
+          git init -q -b lilac-screenshots
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Lilac at ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" lilac-screenshots

@@ -50,3 +50,5 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-27 | Which text sizes? | Four: title (one per screen), title3, body, footnote. The share picture, widget, symbols, charts and system controls stay outside | lilac-pm |
 | 2026-12-27 | A tap on Next up logs the wrong thing? | "Undo" sits under the card for 10 seconds, and a new card ignores taps for 0.7 seconds | lilac-pm |
 | 2026-12-28 | Which spacing? | 8, 16 and 24 only: 8 inside a group, 24 between groups, one 16 margin, 16 card padding, and at least 48 tall for anything tapped. This replaces 44 and any 4 or 32 | owner, in the skill |
+| 2026-12-28 | The drawn sky, glass and tint, now that the owner added a wider design system? | Dropped. "If there's no real image, there's no hero", and Lilac has none. This replaces the first two rows from 2026-12-27 | owner, in the skill |
+| 2026-12-28 | What is lavender for? | Things to tap, the state of something ticked, and data in charts. Everything else is ink or grey | owner, in the skill |

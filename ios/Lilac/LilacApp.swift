@@ -8,9 +8,17 @@ struct LilacApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var store = AppStore.shared
 
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if let name = Demo.screen { DemoScreen(name: name) } else { RootView() }
+        #else
+        RootView()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(store)
                 .tint(.lavender)
                 .onOpenURL { _ in Router.shared.tab = .today }
