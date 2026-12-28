@@ -20,6 +20,12 @@ public extension DayRecord {
         return [usual.meals, autoMeals ?? []].contains { $0.first { $0.slot == slot }.map(mine.samePlan) ?? false }
     }
 
+    /// The meal is the usual one, with the amounts the person set there.
+    func followsUsual(_ slot: MealSlot, usual: UsualWeek) -> Bool {
+        guard let mine = meal(slot), !mine.items.isEmpty, let theirs = usual.meals.first(where: { $0.slot == slot }) else { return false }
+        return mine.samePlan(as: theirs)
+    }
+
     func canReplaceActivities(usual: UsualWeek) -> Bool {
         guard !closed, activities.allSatisfy({ $0.status == .planned && $0.workout?.tonalID == nil && $0.workout?.sending != true && $0.workout?.custom != true }) else { return false }
         if activities.isEmpty { return true }

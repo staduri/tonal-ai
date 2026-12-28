@@ -202,8 +202,8 @@ private func done(_ ago: Int, _ kinds: ActivityKind...) -> DayRecord {
         #expect(now[monday]!.meal(.breakfast) == before[monday]!.meal(.breakfast))
         #expect(now[monday.adding(1)]!.meal(.dinner) == before[monday.adding(1)]!.meal(.dinner))
         #expect(now[monday.adding(4)] == before[monday.adding(4)])
-        // Saturday still follows the usual week, so only "replace" may change it.
-        #expect((now[monday.adding(5)]!.meals == before[monday.adding(5)]!.meals) == (mode == .fill))
+        // Saturday still follows the usual week. Its meals are the person's own amounts, so even "replace" keeps them.
+        #expect(now[monday.adding(5)]!.meals == before[monday.adding(5)]!.meals)
         #expect(p.canReplaceMore(d))
     }
 

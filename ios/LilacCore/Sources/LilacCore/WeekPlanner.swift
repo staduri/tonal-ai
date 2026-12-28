@@ -188,8 +188,7 @@ public struct MealPlanner: Sendable {
         let b = basis(day, open: open), full = target * b.share
         let got = b.kept + open.compactMap { day.meal($0)?.planned }.total
         if got.kcal + target.kcal * (1 - b.share) < Self.lowestDay { return .tooLittle }
-        let close = abs(got.kcal - full.kcal) <= full.kcal * 0.07 && got.protein >= full.protein * 0.9
-        return close ? .good : .closest(got)
+        return Self.meets(got, full) ? .good : .closest(got)
     }
 
     // MARK: Filling it
@@ -197,10 +196,10 @@ public struct MealPlanner: Sendable {
     /// Uses `choice` when its portions can be made to fit, otherwise the better of that and Lilac's own picks.
     /// `turn` moves on to other foods, so days differ and a second try isn't the same again.
     public func meals(for task: MealTask, choice: MealChoice? = nil, turn: Int) -> [Meal] {
-        var best = choice.map { tuned($0, task) }
+        var best = choice.map { Self.tuned($0, task) }
         if best?.fits != true {
             for t in 0..<8 {
-                let own = tuned(ownChoice(task, turn: turn + t * 3), task)
+                let own = Self.tuned(ownChoice(task, turn: turn + t * 3), task)
                 if best == nil || own.score < best!.score { best = own }
                 if own.fits { best = own; break }
             }
@@ -273,15 +272,18 @@ public struct MealPlanner: Sendable {
         return out
     }
 
-    private struct Tuned { var choice: MealChoice, score: Double, fits: Bool }
+    struct Tuned { var choice: MealChoice, score: Double, fits: Bool }
 
     /// Moves portions a step at a time, within what fits on a plate, until the day adds up as well as it can.
-    private func tuned(_ choice: MealChoice, _ task: MealTask) -> Tuned {
+    /// `widen` stretches each food's limits to take in the amount it starts at, so a large plate isn't cut down first.
+    static func tuned(_ choice: MealChoice, _ task: MealTask, widen: Bool = false) -> Tuned {
         struct Row { var slot: Int, food: Food, per: Macros, size: Portion, wanted: Double, amount: Double }
         let slotShare = task.slots.map { Self.shares[$0]! }, allShares = slotShare.reduce(0, +)
         var rows = task.slots.enumerated().flatMap { s, slot in
             (choice[slot] ?? []).map { p in
-                let size = Portion(p.food), a = size.fit(p.amount)
+                var size = Portion(p.food)
+                if widen { (size.least, size.most) = (min(size.least, p.amount), max(size.most, p.amount)) }
+                let a = size.fit(p.amount)
                 return Row(slot: s, food: p.food, per: p.food.macros * (1 / p.food.quantity), size: size, wanted: a, amount: a)
             }
         }
@@ -323,7 +325,12 @@ public struct MealPlanner: Sendable {
         let sum = rows.map { $0.per * $0.amount }.total
         var out: MealChoice = [:]
         for r in rows { out[task.slots[r.slot], default: []].append(FoodPick(food: r.food, amount: r.amount)) }
-        return Tuned(choice: out, score: best, fits: abs(sum.kcal - goal.kcal) <= goal.kcal * 0.07 && sum.protein >= goal.protein * 0.9)
+        return Tuned(choice: out, score: best, fits: meets(sum, goal))
+    }
+
+    /// The planner's test: calories within 7% and at least 90% of the protein.
+    public static func meets(_ got: Macros, _ goal: Macros) -> Bool {
+        abs(got.kcal - goal.kcal) <= goal.kcal * 0.07 && got.protein >= goal.protein * 0.9
     }
 
     /// Where a food nobody has logged yet usually goes.
@@ -365,6 +372,11 @@ public struct WeekDraft: Sendable, Equatable {
     public var days: [Day]
 
     public var changes: [(was: DayRecord, now: DayRecord)] { days.filter(\.isChanged).map { ($0.was, $0.now) } }
+
+    /// Days a save must leave alone: changed since the draft was made, or already passed.
+    public static func stale(_ changes: [(was: DayRecord, now: DayRecord)], today: DayKey, current: (DayKey) -> DayRecord) -> Set<DayKey> {
+        Set(changes.filter { $0.now.day != $0.was.day || $0.now.day < today || current($0.was.day) != $0.was }.map(\.was.day))
+    }
 
     /// Days that must be saved together.
     public var links: [Set<DayKey>] { days.map(\.linked).filter { !$0.isEmpty } }
@@ -586,7 +598,8 @@ public struct WeekPlanner: Sendable {
 
     private func openSlots(_ d: DayRecord, _ mode: Mode) -> [MealSlot] {
         MealSlot.allCases.filter { slot in
-            d.canReplace(slot, usual: usual) && (mode == .replace || d.meal(slot)?.items.isEmpty ?? true)
+            // A usual meal holds amounts the person chose, so even "replace" leaves it.
+            d.canReplace(slot, usual: usual) && (d.meal(slot)?.items.isEmpty ?? true || mode == .replace && !d.followsUsual(slot, usual: usual))
                 && !(d.day == today && schedule.start(of: slot) + 60 < minute)
         }
     }
