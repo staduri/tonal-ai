@@ -1,6 +1,6 @@
 ---
 name: six-prompt-ui-polish
-description: Polish an existing screen with six ordered design prompts (hierarchy, 8-point grid, four-size type scale, full-bleed hero, layered glass, ambient light) without changing its data or features. Use whenever a Lilac screen, sheet or flow is designed, restyled or reviewed, or someone asks to make a UI look better, modern or less flat.
+description: Polish an existing screen with six ordered design prompts (hierarchy, 8-point grid, four-size type scale, full-bleed hero, layered glass, ambient light) and five spacing rules (one 8/16/24 scale, grouping, one 16 margin, equal card padding, 48-tall buttons) without changing its data or features. Use whenever a Lilac screen, sheet or flow is designed, restyled or reviewed, or someone asks to make a UI look better, modern or less flat, or to fix messy or uneven spacing.
 ---
 
 # Six-Prompt UI Polish
@@ -61,8 +61,66 @@ description: Polish an existing screen with six ordered design prompts (hierarch
 
 - Source reel by @zeeuiux on Instagram, https://www.instagram.com/reel/DhbUZHMgvhZ/
 
+# UI Spacing Rules
+
+## Use this instead of "add more space"
+
+- Never fix a messy screen by just adding more space. Elements end up floating and the primary button can fall off the screen.
+
+- Apply the five rules below in order, then check the screen. Keep the same content, colours and features throughout. Change only the spacing.
+
+- Adapt the numbers to the platform's units (px, pt or dp), but keep the ratios. On a denser or larger screen the scale can shift (for example 12, 24, 36); what matters is that there is one scale and nothing sits off it.
+
+## The five rules
+
+- Rule 1, one scale. "Put every spacing, padding and margin value on one scale of 8, 16 and 24. No random numbers anywhere on the screen."
+
+- Rule 2, group things. "Use 8 inside a group of related elements and 24 between groups, so related things read as one unit and separate groups read as separate."
+
+- Rule 3, one margin. "Give the screen one margin, 16 on every side, so every section starts on the same line."
+
+- Rule 4, equal padding. "Give every card the same padding on all four sides, 16, instead of different values top, bottom and sides."
+
+- Rule 5, thumb room. "Make buttons 48 tall with 8 between them, so every tap target is comfortable and nothing is crowded."
+
+## Apply them well
+
+- Start from the existing screen and screenshot or render it first, so the before state is on record.
+
+- Audit before changing: list every spacing value currently on the screen. The off-scale values (10, 14, 18, 22) are the mess; snap each one to the nearest scale value.
+
+- Grouping does the visual hierarchy work. If two elements belong together, 8 between them; if a new section starts, 24. When in doubt, ask whether the elements answer the same question.
+
+- One margin means one left edge. Headings, cards, lists and buttons all start on it; nothing indents by a few pixels for no reason.
+
+- Equal card padding includes the bottom. Cards that are tight at the bottom and roomy at the top look broken even when nobody can say why.
+
+- Thumb room is a minimum, not a target. 48 tall is the floor for anything tappable; primary actions can be taller, never shorter.
+
+- Check that nothing overflowed: the primary button must still be visible without scrolling where it was visible before, and no text may clip or wrap worse than before.
+
+## Present the result
+
+- Show the before and after side by side with the same content in both.
+
+- Name which of the five rules changed what, in one short line each.
+
+- Call out any rule that did not fit the screen and what you did instead, rather than forcing it.
+
+## Worked example
+
+- A "Book a visit" screen for a dentist started messy: random gaps, elements floating, the booking button pushed off the bottom.
+
+- Snapping to 8, 16, 24, grouping the date and time pickers with 8 inside and 24 between, one 16 margin, equal 16 card padding, and 48-tall buttons with 8 between them made the same content read clean, with the button back on screen.
+
+- Source reel by @ale.uiux on Instagram, https://www.instagram.com/reel/Dgig3Y7J2PI/
+
+# On Lilac
+
+Use both parts together. When you reach prompt 2, the spacing rules give the numbers: 8, 16 and 24.
+
 ## Learned on Lilac
 
-One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-after-pr.sh`) asks for this after every pull request. The six prompts above are the owner's words, so add here and leave those alone.
+One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-after-pr.sh`) asks for this after every pull request. The prompts and rules above are the owner's words, so add here and leave those alone.
 
 - Before the first pass, Lilac's screens had about 40 different font settings, and gaps of 5, 7, 10, 14 and 18. List them with `grep -rhoE '\.font\([^)]*\)*' ios/Lilac/UI | sort | uniq -c` before prompts 2 and 3, and again after.
