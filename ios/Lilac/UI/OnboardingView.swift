@@ -7,7 +7,11 @@ struct OnboardingView: View {
     private enum Step: Int, CaseIterable { case welcome, health, about, activity, goal, targets, connections, reminders }
 
     @Environment(AppStore.self) private var store
+    #if DEBUG
+    @State private var step = Step(rawValue: Demo.setupStep) ?? .welcome
+    #else
     @State private var step = Step.welcome
+    #endif
     @State private var draft = TargetDraft()
     @State private var health: HealthService.About?
     /// The numbers Lilac filled in, to tell them from typed ones.

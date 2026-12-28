@@ -1,6 +1,6 @@
 #if DEBUG
-import Foundation
 import LilacCore
+import SwiftUI
 
 /// A made-up person for screenshots and the tour, in a throwaway database. Started with `-demo`, never in a release build.
 /// `-demoMinute 765` holds the clock at 12:45.
@@ -35,6 +35,66 @@ enum Demo {
         }
         return Archive(createdAt: .now, profile: p, schedule: Schedule(), usualWeek: week, foods: SampleWeek.foods, days: days, measurements: tape,
                        plannedWeeks: [today.weekStart], savedWorkouts: [], followedProgram: nil, hiddenHomeFoods: [])
+    }
+}
+#endif
+
+#if DEBUG
+
+extension Demo {
+    /// `-demoScreen history` opens one screen by itself, for the ones that take many taps to reach.
+    static var screen: String? { isOn ? UserDefaults.standard.string(forKey: "demoScreen") : nil }
+    static var setupStep: Int { isOn ? UserDefaults.standard.integer(forKey: "demoStep") : 0 }
+
+    static let exercises = [
+        ExercisePick(movement: TonalMovement(id: "a", name: "Bench Press", muscleGroups: ["Chest", "Triceps"]), sets: 4, amount: 10, block: 1),
+        ExercisePick(movement: TonalMovement(id: "b", name: "Seated Row", muscleGroups: ["Back", "Biceps"]), sets: 4, amount: 10, block: 1),
+        ExercisePick(movement: TonalMovement(id: "c", name: "Goblet Squat", muscleGroups: ["Quads", "Glutes"]), sets: 3, amount: 12, block: 2),
+        ExercisePick(movement: TonalMovement(id: "d", name: "Plank", muscleGroups: ["Abs"], countReps: false), sets: 3, amount: 40, block: 3),
+    ]
+}
+
+struct DemoScreen: View {
+    @Environment(AppStore.self) private var store
+    var name: String
+
+    var body: some View {
+        let today = store.today
+        switch name {
+        case "setup": OnboardingView()
+        case "settings": SettingsView()
+        case "settings-targets": SettingsView(opensAt: .targets)
+        case "settings-connections": SettingsView(opensAt: .connections)
+        case "settings-notifications": SettingsView(opensAt: .notifications)
+        case "settings-times": SettingsView(opensAt: .times)
+        case "settings-backups": SettingsView(opensAt: .backups)
+        case "settings-ai": SettingsView(opensAt: .ai)
+        case "settings-about": SettingsView(opensAt: .about)
+        case "recovery-key": RecoveryKeySheet()
+        case "restore": RestoreSheet {}
+        case "sign-in": SignInSheet(service: .tonal)
+        case "sign-in-nuven": SignInSheet(service: .nuven)
+        case "history": NavigationStack { HistoryView() }
+        case "history-day": NavigationStack { HistoryDayView(day: today.adding(-2)) }
+        case "summary": NavigationStack { WeeklySummaryView(week: today.weekStart.adding(-7)) }
+        case "share": ShareCardView(subject: .week(today.weekStart.adding(-7)))
+        case "plan": PlanWeekView(week: today.weekStart.adding(7))
+        case "usuals": NavigationStack { UsualsView() }
+        case "add-food": AddFoodSheet(title: "Add to lunch") { _ in }
+        case "food-form": NavigationStack { FoodForm(draft: FoodDraft(name: "Greek yogurt", quantity: 100, kcal: 59, protein: 10, carbs: 4, fat: 0.4)) { _ in } }
+        case "amount": AmountSheet(item: store.day(today).meals[1].items[0], plan: { _ in }) { _ in }
+        case "weight": WeightSheet(day: today)
+        case "nuven": NuvenImportView(day: today)
+        case "day-meals": NavigationStack { DayMealsView(day: today.adding(1)) }
+        case "workout-editor": WorkoutEditorView(edit: WorkoutEdit(name: "Push and pull", target: WorkoutTarget(.fullBody), minutes: 40, exercises: Demo.exercises), day: today, isOnTonal: false) { _ in }
+        case "creator": WorkoutCreatorView(day: today)
+        case "tonal-browse": NavigationStack { TonalBrowseView(day: today) { _ in } }
+        case "build": BuildWorkoutsView(days: [today])
+        case "photo": PhotoCaptureView(angle: .front, shot: nil) { _ in }
+        case "week-done": WeekDoneView(sessions: 5)
+        case "cannot-open": CouldNotOpenView()
+        default: Text("No screen called \(name)")
+        }
     }
 }
 #endif
