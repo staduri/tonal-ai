@@ -6,51 +6,70 @@ on:
     branches: ["claude/**"]
     paths: ["ios/**", ".github/workflows/lilac.yml"]
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: lilac-${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
+  # Side by side, because one simulator takes half an hour. Together these run every test in light mode.
   simulator:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: light-screens, shots: light, look: light, size: large, only: "-only-testing:LilacTour/Tour/testMoreScreens" }
+          - { part: light-rest, shots: light, look: light, size: large, only: "-skip-testing:LilacTour/Tour/testMoreScreens" }
+          - { part: dark-screens, shots: dark, look: dark, size: large, only: "-only-testing:LilacTour/Tour/testMoreScreens" }
+          - { part: dark-rest, shots: dark, look: dark, size: large, only: "-only-testing:LilacTour/Tour -skip-testing:LilacTour/Tour/testMoreScreens" }
+          - { part: big, shots: big, look: light, size: accessibility-large, only: "-only-testing:LilacTour/Tour/testTabs -only-testing:LilacTour/Tour/testWelcome -only-testing:LilacTour/Tour/testTodaySheets -only-testing:LilacTour/Tour/testWeekSheets", logic: true }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - name: Logic tests
+        if: matrix.logic
         working-directory: ios/LilacCore
         run: swift test
       - name: Build
         working-directory: ios
         run: |
           mkdir -p shots
-          xcodebuild -version | tee shots/log.txt
+          echo "== ${{ matrix.part }}" > shots/log-${{ matrix.part }}.txt
           command -v xcodegen || brew install --quiet xcodegen
           xcodegen generate --quiet
           set -o pipefail
           xcodebuild build-for-testing -quiet -project Lilac.xcodeproj -scheme Lilac -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: (var|imm|unused)" | sort -u | tee -a shots/log.txt || true
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: (var|imm|unused)" | sort -u | tee -a shots/log-${{ matrix.part }}.txt || true
           ls build/Build/Products/*.xctestrun
       - name: Tour
         working-directory: ios
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17 Pro")] | last | .udid')
           xcrun simctl bootstatus "$id" -b >/dev/null
-          tour() { TEST_RUNNER_SHOTS="$PWD/shots/$1" xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun -destination "id=$id" "${@:2}" > "tour-$1.log" 2>&1 || failed=1
-            { echo "== $1"; grep -E "error:|Test Case.*(passed|failed)|TEST EXECUTE|Testing failed" "tour-$1.log"; } | tee -a shots/log.txt; }
-          tour light
-          xcrun simctl ui "$id" appearance dark
-          tour dark -only-testing:LilacTour/Tour
-          xcrun simctl ui "$id" appearance light
-          xcrun simctl ui "$id" content_size accessibility-large
-          tour big -only-testing:LilacTour/Tour/testTabs -only-testing:LilacTour/Tour/testWelcome
+          xcrun simctl ui "$id" appearance ${{ matrix.look }}
+          xcrun simctl ui "$id" content_size ${{ matrix.size }}
+          TEST_RUNNER_SHOTS="$PWD/shots/${{ matrix.shots }}" xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun -destination "id=$id" ${{ matrix.only }} > tour.log 2>&1 || failed=1
+          grep -E "error:|Test Case.*(passed|failed)|TEST EXECUTE|Testing failed" tour.log | tee -a shots/log-${{ matrix.part }}.txt
+          find shots -name '*.png' -exec sips --resampleWidth 603 {} \; >/dev/null
           exit ${failed:-0}
-      - name: Keep the pictures
+      - uses: actions/upload-artifact@v4
         if: always()
-        working-directory: ios/shots
+        with: { name: "shots-${{ matrix.part }}", path: ios/shots }
+  pictures:
+    needs: simulator
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: shots, pattern: "shots-*", merge-multiple: true }
+      - name: Keep the pictures
+        working-directory: shots
         env: { TOKEN: "${{ github.token }}" }
         run: |
-          find . -name '*.png' -exec sips --resampleWidth 603 {} \; >/dev/null
+          cat log-*.txt > log.txt && rm log-*.txt
           git init -q -b lilac-screenshots
           git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Lilac at ${GITHUB_SHA::7}"
