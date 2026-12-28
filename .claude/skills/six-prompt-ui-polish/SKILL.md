@@ -135,3 +135,7 @@ One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-af
 - Snapping a calendar's spacing made a `LazyVGrid` spill out of its card. Use `Grid` for anything small enough to draw at once, and look at every screen after a spacing pass, not only the ones you meant to change.
 - iOS's form rows are neutral grey in dark mode and clash with tinted cards. Use `CardForm` and `CardList`.
 - A title beside a number splits ("Din-ner") at large text. Stack them when `dynamicTypeSize.isAccessibilitySize`.
+- "Today" in lavender looked selected and competed with real taps. Mark today with a bold ink number on a neutral fill.
+- A filled "Skip" on an empty setup step was the loudest thing on screen. Skipping is a soft button; the fill is for going on with an answer.
+- A sheet's main action as a grey form row ("Connect") read as a setting. Put the sheet's one filled button at the bottom, as the weight sheet does.
+- A finding with no change drew a full chart and two identical numbers. Show it as one row that opens the chart.
