@@ -46,7 +46,7 @@ private struct SettingsList: View {
     @State private var backup = BackupService.shared
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 row(.targets, "You and targets", "person.fill")
                 row(.connections, "Connections", "link", store.sources.tonalSignedOutOn != nil ? "Sign in to Tonal" : nil)
@@ -90,7 +90,7 @@ private struct ConnectionsPage: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        Form {
+        CardForm {
             Section {
                 TonalSignedOutRows { signIn = .tonal }
                 ConnectionRows()
@@ -105,7 +105,7 @@ private struct UsualTimesPage: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        Form {
+        CardForm {
             Section("Meals") {
                 MinutePicker(title: "Breakfast", minute: store.scheduled(\.breakfast))
                 MinutePicker(title: "Lunch", minute: store.scheduled(\.lunch))
@@ -130,7 +130,7 @@ private struct AIPage: View {
     @AppStorage(DeepSeekService.offKey) private var off = false
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 Toggle("Use AI", isOn: Binding(get: { !off }, set: { off = !$0; store.connectionsChanged() }))
                 if !off, !DeepSeekService.shared.isConnected {
@@ -154,7 +154,7 @@ private struct AboutPage: View {
     }
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 LabeledContent("Version", value: version)
                 if let e = BuildInfo.expires { LabeledContent("This build works until", value: e.formatted(date: .abbreviated, time: .omitted)) }

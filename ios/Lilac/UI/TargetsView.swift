@@ -23,7 +23,7 @@ struct TargetsView: View {
     }
 
     var body: some View {
-        Form {
+        CardForm {
             you
             Section {
                 ActivityPicker(activity: $draft.activity)

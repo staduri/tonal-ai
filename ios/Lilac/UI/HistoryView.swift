@@ -95,18 +95,32 @@ private struct HistoryCalendar: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 8) {
-            ForEach(Weekday.allCases) { d in
-                Text(d.short.prefix(1)).font(.small).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true)
-            }
-            ForEach(0..<month.blanks, id: \.self) { _ in Color.clear.accessibilityHidden(true) }
-            ForEach(month.days) { d in
-                if d <= store.today {
-                    NavigationLink { HistoryDayView(day: d) } label: { cell(d) }.buttonStyle(.plain)
-                } else {
-                    number(d).foregroundStyle(Color.muted.opacity(0.5)).frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .top).accessibilityHidden(true)
+        let cells: [DayKey?] = Array(repeating: nil, count: month.blanks) + month.days
+        // Not lazy: a lazy grid guessed its height wrong and the last week fell out of the card.
+        return Grid(horizontalSpacing: 0, verticalSpacing: 8) {
+            GridRow {
+                ForEach(Weekday.allCases) { d in
+                    Text(d.short.prefix(1)).font(.small).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity).accessibilityHidden(true)
                 }
             }
+            ForEach(Array(stride(from: 0, to: cells.count, by: 7)), id: \.self) { start in
+                GridRow {
+                    ForEach(0..<7, id: \.self) { n in
+                        if start + n < cells.count, let d = cells[start + n] { dayCell(d) } else {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1).accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func dayCell(_ d: DayKey) -> some View {
+        if d <= store.today {
+            NavigationLink { HistoryDayView(day: d) } label: { cell(d) }.buttonStyle(.plain)
+        } else {
+            number(d).foregroundStyle(Color.muted.opacity(0.5)).frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .top).accessibilityHidden(true)
         }
     }
 
@@ -126,7 +140,7 @@ private struct HistoryCalendar: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: Space.touch)
-        .background(isToday ? Color.lavenderSoft : .clear, in: .rect(cornerRadius: 16))
+        .background(isToday ? Color.lavenderSoft : .clear, in: .rect(cornerRadius: 12))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([d.full] + (isToday ? ["today"] : []) + (marks.activity ? ["activity done"] : []) + (marks.food ? ["food logged"] : [])).joined(separator: ", "))
@@ -228,7 +242,7 @@ private struct HistoryList: View {
     }
 
     var body: some View {
-        List {
+        CardList {
             Section {
                 filterMenu
                 if let result, let latest = result.latest, isNarrowed {

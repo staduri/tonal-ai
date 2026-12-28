@@ -200,6 +200,7 @@ struct AmountSheet: View {
                 .disabled(!value.isFinite || value <= 0)
             }
             .padding(Space.edge)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.canvas)
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -214,17 +215,18 @@ struct MacroBars: View {
     var target: Macros
     /// On Meals the calories are what the screen is about.
     var leads = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            (textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))) {
                 Text(Int(eaten.kcal.rounded()).formatted()).font(leads ? .hero : .heading).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                 Text("of \(Int(target.kcal).formatted()) kcal").foregroundStyle(Color.muted)
-                Spacer()
+                if !textSize.isAccessibilitySize { Spacer() }
                 Text(left).font(.small).foregroundStyle(Color.muted)
             }
             bar(eaten.kcal, target.kcal, .lavender, height: 8)
-            HStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 16) {
                 macro("Protein", eaten.protein, target.protein, .lavender)
                 macro("Carbs", eaten.carbs, target.carbs, .honey)
                 macro("Fat", eaten.fat, target.fat, .rose)

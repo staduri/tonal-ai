@@ -42,7 +42,7 @@ struct ShareCardView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section { preview }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let content {
                     let open = stats.filter { !$0.isPrivate }, personal = stats.filter(\.isPrivate)

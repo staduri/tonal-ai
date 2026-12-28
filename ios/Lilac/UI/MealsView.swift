@@ -69,6 +69,7 @@ struct MealSection: View {
     var day: DayKey
     var meal: Meal
     @State private var adding: DayKey?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var usual: Meal? { store.usualWeek.meals.first { $0.slot == meal.slot } }
     private func makeUsual() {
@@ -83,9 +84,12 @@ struct MealSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                SectionTitle(meal.title ?? meal.slot.name)
-                if !meal.items.isEmpty {
-                    Text(kcal(meal.isSettled || meal.hasAnyCheck ? meal.eaten.kcal : meal.planned.kcal)).font(.small).foregroundStyle(Color.muted)
+                // Very large text would break the name in two beside its calories.
+                (textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))) {
+                    SectionTitle(meal.title ?? meal.slot.name)
+                    if !meal.items.isEmpty {
+                        Text(kcal(meal.isSettled || meal.hasAnyCheck ? meal.eaten.kcal : meal.planned.kcal)).font(.small).foregroundStyle(Color.muted)
+                    }
                 }
                 Spacer()
                 if !meal.isSettled, day <= store.today {
@@ -211,7 +215,7 @@ struct ExtrasSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Form {
+            CardForm {
                 Section {
                     TextField("2 samosas and a chai", text: $text, axis: .vertical).focused($typing).lineLimit(2...4)
                     Button { estimate() } label: {
@@ -307,7 +311,7 @@ struct NuvenImportView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 if !NuvenService.shared.isConnected {
                     Text("Connect Nuven to bring in the meals you've planned there.")
                     Button("Connect Nuven") { connecting = true }
@@ -375,7 +379,7 @@ private struct NuvenMealSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 if let recipe {
                     Section {
                         Picker("Meal", selection: $slot) { ForEach(MealSlot.allCases) { Text($0.name).tag($0) } }

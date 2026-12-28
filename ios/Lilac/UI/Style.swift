@@ -18,3 +18,14 @@ extension Font {
     static let strong = Font.body.weight(.semibold)
     static let small = Font.footnote
 }
+
+/// Forms and lists whose rows are the same colour as the cards. iOS's own rows turn a flat grey in dark mode.
+struct CardForm<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View { Form { Group { content }.listRowBackground(Color.card) } }
+}
+
+struct CardList<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View { List { Group { content }.listRowBackground(Color.card) } }
+}

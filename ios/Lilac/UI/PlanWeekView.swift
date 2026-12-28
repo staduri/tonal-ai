@@ -282,7 +282,7 @@ private struct PlanQuestions: View {
     @Bindable var plan: WeekPlan
 
     var body: some View {
-        Form {
+        CardForm {
             // Someone who set up before Lilac asked about this.
             if store.profile.activity == nil {
                 Section {

@@ -8,7 +8,7 @@ struct NotificationsPage: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            Form {
+            CardForm {
                 PermissionSection()
                 DailyReminderSection()
                 SummaryReminderSection(options: store.scheduled(\.options))

@@ -19,7 +19,7 @@ struct TonalBrowseView: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        List {
+        CardList {
             if TonalService.shared.isConnected {
                 programs
                 suggestions
@@ -143,7 +143,7 @@ private struct TonalShelfView: View {
     @State private var shown = 20
 
     var body: some View {
-        List {
+        CardList {
             ForEach(shelf.workoutIDs.prefix(shown), id: \.self) { id in ShelfRow(id: id, day: day, copy: copy) }
             if shelf.workoutIDs.count > shown { Button("Show more") { shown += 20 } }
         }
@@ -197,7 +197,7 @@ struct TonalWorkoutPage: View {
     private var made: TonalWorkoutDetail.Copy? { detail?.copy(movements: movements ?? []) }
 
     var body: some View {
-        List {
+        CardList {
             if let detail {
                 Section {
                     Text(detail.title).font(.strong)
@@ -296,7 +296,7 @@ struct ProgramView: View {
     }
 
     var body: some View {
-        List {
+        CardList {
             if let program {
                 Section {
                     Text(program.name).font(.strong)

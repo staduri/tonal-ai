@@ -74,7 +74,7 @@ private struct BarcodePage: View {
     @State private var problem: String?
 
     var body: some View {
-        Form {
+        CardForm {
             if DataScannerViewController.isSupported {
                 Section {
                     switch access {
@@ -209,7 +209,7 @@ private struct LabelPage: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        Form {
+        CardForm {
             if let note { Text(note) }
             if DeepSeekService.shared.isConnected {
                 if !photos.isEmpty { Section { PhotoStrip(photos: photos) } }
@@ -365,7 +365,7 @@ struct FoodForm: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        Form {
+        CardForm {
             if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
             TextField("Name", text: $draft.name)
             Picker("Measured in", selection: $draft.unit) { Text("grams").tag("g"); Text("pieces").tag("pc"); Text("ml").tag("ml") }
@@ -433,7 +433,7 @@ private struct AmountPage: View {
     }
 
     var body: some View {
-        Form {
+        CardForm {
             OptionalNumber(title: "Amount", unit: food.unit, value: $value).focused($typing)
             if let value { LabeledContent(food.estimated == true ? "Calories, estimated" : "Calories", value: kcal(food.macros(for: value).kcal)) }
         }

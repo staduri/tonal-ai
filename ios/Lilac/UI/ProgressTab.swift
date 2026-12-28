@@ -235,7 +235,7 @@ struct WeightSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 Section { OptionalNumber(title: "Weight", unit: "kg", value: $weight).focused($typing) } footer: {
                     if healthAsked { Text("Apple Health has no new weigh-in yet. If your scale's app adds one later, that one is used.") }
                 }
@@ -281,7 +281,7 @@ struct MeasureSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 DatePicker("Date", selection: Binding(get: { m.day.date(minute: 720) }, set: { m.day = DayKey($0); m.dateEstimated = false }), in: ...Date.now, displayedComponents: .date)
                 Section { OptionalNumber(title: "Weight", unit: "kg", value: $m.weightKg) } footer: { Text("Weigh-ins on your Hume scale come in through Apple Health.") }
                 Section {

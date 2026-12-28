@@ -535,7 +535,7 @@ private struct CurateStep: View {
     private var list: [ExercisePick] { workout.wrappedValue.exercises }
 
     var body: some View {
-        List {
+        CardList {
             Section { TextField("Name", text: workout.name).accessibilityLabel("Workout name") } footer: {
                 if draft.sourceID != nil { Text("A copy of one of Tonal's workouts. It has one number of reps for each exercise, and no weight changes or drop sets.") }
             }
@@ -647,7 +647,7 @@ private struct SwapSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     ForEach(options) { m in
                         Button { swap(m); dismiss() } label: {
@@ -697,7 +697,7 @@ private struct FinishStep: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        List {
+        CardList {
             if let edit = draft.edit {
                 Section {
                     Text(edit.name.isEmpty ? edit.target.title : edit.name).font(.strong)

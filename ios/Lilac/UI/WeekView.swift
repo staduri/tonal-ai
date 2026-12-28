@@ -182,7 +182,7 @@ struct EditDayView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 ForEach(record.activities) { a in
                     ActivityEditor(activity: a, usual: store.schedule.start(of: a), move: { to in move(a, to: to) }, day: day) { new in
                         store.edit(day) { d in
@@ -430,7 +430,7 @@ struct ShoppingListView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 if items.isEmpty { Text("No meals are planned for the rest of this week.").foregroundStyle(Color.muted) }
                 Section {
                     ForEach(items) { i in

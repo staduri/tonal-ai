@@ -77,9 +77,9 @@ struct AddFoodSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            CardList {
                 if !added.isEmpty {
-                    Section { Label("\(added.formatted()) added", systemImage: "checkmark.circle.fill").foregroundStyle(Color.lavender) }
+                    Section { Label("\(added.formatted()) added", systemImage: "checkmark.circle.fill") }
                 }
                 if search.isEmpty { newFood }
                 FoodMatches(text: search, suggester: suggester, edit: { path = [.edit($0)] }) { path = [.amount($0)] }

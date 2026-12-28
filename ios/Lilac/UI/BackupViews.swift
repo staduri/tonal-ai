@@ -56,7 +56,7 @@ struct SaveKeyNotice: View {
 
 struct BackupsPage: View {
     var body: some View {
-        Form {
+        CardForm {
             BackupProblemSection()
             Section { BackupRows() } header: { Text("Backup") } footer: { BackupFooter() }
             RecoverySection()
@@ -323,7 +323,7 @@ struct RestoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 Section {
                     ForEach(found) { f in
                         Button { read(f.url, scope: f.scope) } label: { FoundRow(found: f) }

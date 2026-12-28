@@ -124,8 +124,6 @@ final class Flows: TourCase {
     func testAddingAFoodStaysForTheNextOne() {
         open("add-food")
         tapStarting("Banana")
-        let field = app.textFields["Amount"].firstMatch
-        XCTAssert(field.waitForExistence(timeout: 4))
         XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The amount should be ready to type")
         shot("amount-page")
         XCTAssert(app.buttons["Add"].firstMatch.isHittable, "Add should stay above the keyboard")
@@ -133,6 +131,10 @@ final class Flows: TourCase {
         XCTAssert(app.staticTexts["Banana added"].waitForExistence(timeout: 4), "Once, not twice")
         shot("food-added")
         XCTAssert(app.buttons["Done"].firstMatch.exists)
+        tapStarting("Oats")
+        XCTAssert(app.buttons["Add"].firstMatch.waitForExistence(timeout: 4))
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Banana and Oats added"].waitForExistence(timeout: 4))
     }
 
     func testShoppingTicksStay() {

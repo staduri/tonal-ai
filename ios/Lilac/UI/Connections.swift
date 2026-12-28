@@ -19,7 +19,7 @@ struct SignInSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 if let google {
                     GoogleConfirmSection(email: google.email, busy: busy, problem: problem, connect: { connect(google) }, another: chooseGoogle)
                 } else {

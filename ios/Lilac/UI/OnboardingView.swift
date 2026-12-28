@@ -187,7 +187,7 @@ private struct SetupPage<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form {
+        CardForm {
             // A header, not a row: a row's rounded corners clip the first letters.
             Section {} header: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -240,11 +240,12 @@ private struct WelcomeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Spacer()
-            Image("Buddy").resizable().scaledToFit().frame(height: 190).accessibilityHidden(true).popIn()
+            Image("Buddy").resizable().scaledToFit().frame(minHeight: 64, maxHeight: 190).accessibilityHidden(true).popIn()
             VStack(alignment: .leading, spacing: 8) {
                 Text("Lilac").font(.hero)
                 Text("Your week of training and meals, and the one thing to do next.").foregroundStyle(Color.muted)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .popIn(1)
             Spacer()
             SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName] } onCompletion: { result in

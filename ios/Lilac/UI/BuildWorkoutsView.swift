@@ -60,7 +60,7 @@ struct BuildWorkoutsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 if let line = sendingTitle ?? status { HStack { Text(line); Spacer(); ProgressView() } }
                 if let problem {
                     Text(problem)

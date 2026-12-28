@@ -35,7 +35,7 @@ struct ProductPhotoPage: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        Form {
+        CardForm {
             if let note { Text(note) }
             if DeepSeekService.shared.isConnected {
                 if !photos.isEmpty { Section { PhotoStrip(photos: photos) } }
@@ -191,7 +191,7 @@ struct ProductMatchesPage: View {
     private var typed: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 HStack {
                     TextField("Brand and product name", text: $words).submitLabel(.search).autocorrectionDisabled().onSubmit(look)

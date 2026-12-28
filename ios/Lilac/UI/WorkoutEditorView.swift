@@ -36,7 +36,7 @@ struct TargetRows: View {
 struct MusclePicker: View {
     @Binding var target: WorkoutTarget
     var body: some View {
-        List {
+        CardList {
             Section("Quick picks") {
                 ForEach(Focus.allCases) { f in
                     row(f.name, on: target.focus == f) { target = WorkoutTarget(f, style: target.style) }
@@ -107,7 +107,7 @@ struct WorkoutEditorView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     TextField(isSaved ? "Name" : edit.target.title, text: $edit.name).accessibilityLabel("Workout name")
                 } footer: {
@@ -316,7 +316,7 @@ struct ExerciseDetail: View {
     }
 
     var body: some View {
-        List {
+        CardList {
             if let pick {
                 Section {
                     Stepper("\(pick.sets) set\(pick.sets == 1 ? "" : "s")", value: bind(\.sets, 3), in: ExerciseLimits.sets)
@@ -366,7 +366,7 @@ struct MovementPicker: View {
 
     var body: some View {
         let found = movements.matching(text, muscle: muscle, cablesOnly: cablesOnly)
-        List {
+        CardList {
             Section {
                 Picker("Muscle", selection: $muscle) {
                     Text("Any").tag(String?.none)

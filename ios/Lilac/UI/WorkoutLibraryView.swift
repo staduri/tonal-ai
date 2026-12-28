@@ -14,7 +14,7 @@ struct WorkoutLibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     Button("Create a workout", systemImage: "sparkles") { creating = Creating() }
                     NavigationLink { TonalBrowseView(day: nil) { creating = Creating(copying: $0) } } label: {
