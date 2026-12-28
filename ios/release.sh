@@ -15,7 +15,10 @@ xcodebuild -quiet -project Lilac.xcodeproj -scheme Lilac -destination 'generic/p
 app="$out/Lilac.xcarchive/Products/Applications/Lilac.app"
 [ -d "$app" ] || { echo "No app in the archive."; exit 1; }
 [ "$(/usr/libexec/PlistBuddy -c 'Print LilacDeepSeekKey' "$app/Info.plist")" = "$key" ] || { echo "Stopped: the DeepSeek key didn't reach the app."; exit 1; }
-if LC_ALL=C grep -raohE 'sk-[A-Za-z0-9_-]{20,}' "$app" | grep -vxF -- "$key" | grep -q .; then echo "Stopped: something that looks like another API key is inside the app."; exit 1; fi
+# Info.plist is read as text: in its binary form the byte after the key can look like one more letter of it.
+others=$({ find "$app" -type f ! -path "$app/Info.plist" -exec cat {} +; echo; plutil -convert xml1 -o - "$app/Info.plist"; } \
+  | LC_ALL=C grep -aoE 'sk-[A-Za-z0-9_-]{20,}' | grep -cvxF -- "$key" || true)
+[ "$others" = 0 ] || { echo "Stopped: something that looks like another API key is inside the app."; exit 1; }
 for f in import/*; do
   [ -e "$f" ] || continue
   if [ -n "$(find "$app" -name "$(basename "$f")")" ]; then echo "Stopped: $(basename "$f") is inside the app."; exit 1; fi
