@@ -159,12 +159,12 @@ struct ProgressTab: View {
         }
     }
 
-    /// About three to five labels across whatever the chart shows. Big text gets half as many.
+    /// About three to five labels across whatever the chart shows. Big text gets half as many past three months; three short month names still fit.
     private func monthStride(_ days: [DayKey]) -> Int {
         guard let first = days.min(), let last = days.max() else { return 1 }
         let span = first.date().distance(to: last.date()) / 86_400
         let months = span <= 125 ? 1 : span <= 400 ? 3 : span <= 800 ? 6 : 12
-        return textSize.isAccessibilitySize ? months * 2 : months
+        return textSize.isAccessibilitySize && months > 1 ? months * 2 : months
     }
 
     private var summary: WeekSummary { WeeklyCheck.summary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }
