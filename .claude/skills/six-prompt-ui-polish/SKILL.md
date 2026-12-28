@@ -132,3 +132,6 @@ One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-af
 
 - Before the first pass, Lilac's screens had about 40 different font settings, and gaps of 5, 7, 10, 14 and 18. List them with `grep -rhoE '\.font\([^)]*\)*' ios/Lilac/UI | sort | uniq -c` before prompts 2 and 3, and again after.
 - A drawn sky, glass cards and tinted tabs were built and thrown away unseen, because the prompts were applied without asking whether a real image existed. Ask that before prompt 4.
+- Snapping a calendar's spacing made a `LazyVGrid` spill out of its card. Use `Grid` for anything small enough to draw at once, and look at every screen after a spacing pass, not only the ones you meant to change.
+- iOS's form rows are neutral grey in dark mode and clash with tinted cards. Use `CardForm` and `CardList`.
+- A title beside a number splits ("Din-ner") at large text. Stack them when `dynamicTypeSize.isAccessibilitySize`.

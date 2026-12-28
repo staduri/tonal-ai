@@ -52,7 +52,7 @@ struct FoodMatches: View {
 
     private func row(_ f: Food) -> some View {
         Button { pick(f) } label: {
-            LabeledContent(f.name) { Text("\(kcal(f.macros.kcal)) per \(amount(f.quantity, f.unit))\(f.estimated == true ? ", estimate" : "")").font(.footnote) }
+            LabeledContent(f.name) { Text("\(kcal(f.macros.kcal)) per \(amount(f.quantity, f.unit))\(f.estimated == true ? ", estimate" : "")").font(.small) }
         }
         .foregroundStyle(Color.ink)
         .swipeActions {
@@ -73,10 +73,14 @@ struct AddFoodSheet: View {
     @State private var search = ""
     @State private var suggester = FoodSuggester()
     @State private var path: [FoodStep] = []
+    @State private var added: [String] = []
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            CardList {
+                if !added.isEmpty {
+                    Section { Label("\(added.formatted()) added", systemImage: "checkmark.circle.fill") }
+                }
                 if search.isEmpty { newFood }
                 FoodMatches(text: search, suggester: suggester, edit: { path = [.edit($0)] }) { path = [.amount($0)] }
                 // While searching, the foods come first.
@@ -88,10 +92,18 @@ struct AddFoodSheet: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your foods")
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                if added.isEmpty { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                else { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }
             .foodSteps($path) { f, quantity in
                 add(MealItem(name: f.name, quantity: quantity, unit: f.unit, macros: f.macros(for: quantity), estimated: f.estimated))
-                dismiss()
+                // The alert about a failed save opens under this sheet, so get out of its way.
+                guard store.problem == nil else { return dismiss() }
+                // A meal is rarely one food, so stay here for the next one.
+                added.append(f.name)
+                (search, path) = ("", [])
+                AccessibilityNotification.Announcement("\(f.name) added").post()
             }
         }
     }

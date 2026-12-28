@@ -46,7 +46,7 @@ private struct SettingsList: View {
     @State private var backup = BackupService.shared
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 row(.targets, "You and targets", "person.fill")
                 row(.connections, "Connections", "link", store.sources.tonalSignedOutOn != nil ? "Sign in to Tonal" : nil)
@@ -66,13 +66,13 @@ private struct SettingsList: View {
 
     private func row(_ page: SettingsView.Page, _ title: String, _ symbol: String, _ state: String? = nil) -> some View {
         NavigationLink(value: page) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).foregroundStyle(Color.lavender).frame(width: 28).accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Image(systemName: symbol).foregroundStyle(Color.muted).frame(width: 28).accessibilityHidden(true)
                 Text(title)
                 Spacer(minLength: 8)
-                if let state { Text(state).font(.subheadline).foregroundStyle(Color.muted).multilineTextAlignment(.trailing) }
+                if let state { Text(state).font(.small).foregroundStyle(Color.muted).multilineTextAlignment(.trailing) }
             }
-            .frame(minHeight: 36)
+            .frame(minHeight: Space.touch)
         }
     }
 }
@@ -90,7 +90,7 @@ private struct ConnectionsPage: View {
 
     var body: some View {
         let _ = store.connectionsVersion
-        Form {
+        CardForm {
             Section {
                 TonalSignedOutRows { signIn = .tonal }
                 ConnectionRows()
@@ -105,7 +105,7 @@ private struct UsualTimesPage: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        Form {
+        CardForm {
             Section("Meals") {
                 MinutePicker(title: "Breakfast", minute: store.scheduled(\.breakfast))
                 MinutePicker(title: "Lunch", minute: store.scheduled(\.lunch))
@@ -130,11 +130,11 @@ private struct AIPage: View {
     @AppStorage(DeepSeekService.offKey) private var off = false
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 Toggle("Use AI", isOn: Binding(get: { !off }, set: { off = !$0; store.connectionsChanged() }))
                 if !off, !DeepSeekService.shared.isConnected {
-                    Text("This copy of Lilac was built without its DeepSeek key, so AI doesn't work in it.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("This copy of Lilac was built without its DeepSeek key, so AI doesn't work in it.").font(.small).foregroundStyle(Color.muted)
                 }
             } footer: {
                 Text("With AI off, Lilac uses its own rules. It can't read photos of packs and labels or estimate foods from words, so you type those numbers yourself.")
@@ -154,7 +154,7 @@ private struct AboutPage: View {
     }
 
     var body: some View {
-        Form {
+        CardForm {
             Section {
                 LabeledContent("Version", value: version)
                 if let e = BuildInfo.expires { LabeledContent("This build works until", value: e.formatted(date: .abbreviated, time: .omitted)) }

@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Lilac's few movements. All are short, none blocks a tap, and all stand still when Reduce Motion is on.
 enum Motion {
-    static let pop = Animation.spring(duration: 0.38, bounce: 0.32)
-    static let press = Animation.spring(duration: 0.22, bounce: 0.4)
+    static let pop = Animation.spring(duration: 0.25, bounce: 0.2)
+    static let press = Animation.spring(duration: 0.2, bounce: 0.2)
 }
 
 /// Gives way under the finger and springs back.
@@ -42,9 +42,6 @@ private struct PopIn: ViewModifier {
 
 extension View {
     func popIn(_ index: Int = 0) -> some View { modifier(PopIn(index: index)) }
-
-    /// Lifts a card off the page.
-    func lifted() -> some View { shadow(color: Color.lavender.opacity(0.16), radius: 14, y: 6) }
 }
 
 extension AnyTransition {
@@ -90,15 +87,15 @@ struct WeekDoneView: View {
     @State private var falling = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Spacer()
             Image("Buddy").resizable().scaledToFit().frame(height: 220).accessibilityHidden(true).popIn()
-            Text("That's the week done").font(.title.weight(.bold)).fontDesign(.rounded).multilineTextAlignment(.center).popIn(1)
+            Text("That's the week done").font(.hero).multilineTextAlignment(.center).popIn(1)
             Text("\(sessions) activities done, nothing left on the plan.").foregroundStyle(Color.muted).multilineTextAlignment(.center).popIn(2)
             Spacer()
             Button("Nice") { dismiss() }.buttonStyle(FilledButton())
         }
-        .padding(24)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if !still { confetti } }
         .background(Color.canvas)

@@ -25,12 +25,12 @@ struct WeeklySummaryView: View {
             VStack(alignment: .leading, spacing: 24) {
                 header
                 if let review, review.start == week {
+                    if let lead = lead(review) { hero(lead) }
                     if review.isEmpty, health.finished { empty(review) } else { content(review) }
                 }
                 if !health.finished { ProgressView("Reading Apple Health").frame(maxWidth: .infinity) }
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.bottom, 32)
+            .padding(Space.edge)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color.canvas)
@@ -57,9 +57,9 @@ struct WeeklySummaryView: View {
     private var header: some View {
         HStack {
             step("Week before", "chevron.left", -7).disabled(week <= earliest)
-            VStack(spacing: 2) {
-                Text("\(week.brief) to \(week.adding(6).brief)").font(.title3.weight(.semibold)).fontDesign(.rounded).multilineTextAlignment(.center)
-                if store.today <= week.adding(6) { Text("So far").font(.subheadline).foregroundStyle(Color.muted) }
+            VStack(spacing: 0) {
+                Text("\(week.brief) to \(week.adding(6).brief)").font(.heading).multilineTextAlignment(.center)
+                if store.today <= week.adding(6) { Text("So far").font(.small).foregroundStyle(Color.muted) }
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
@@ -72,14 +72,14 @@ struct WeeklySummaryView: View {
         Button {
             week = week.adding(days)
             problem = nil
-        } label: { Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(.rect) }
+        } label: { Image(systemName: symbol).font(.strong).frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
             .accessibilityLabel(title)
     }
 
     private func empty(_ r: WeekReview) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text(r.isOver ? "Nothing was logged this week" : "Nothing logged yet this week").font(.headline)
+                Text(r.isOver ? "Nothing was logged this week" : "Nothing logged yet this week").font(.strong)
                 Text("Once you tick off workouts, walks or meals, this page shows what went well, what to look at, your totals, and how they compare with the week before.")
                     .foregroundStyle(Color.muted)
             }
@@ -87,8 +87,10 @@ struct WeeklySummaryView: View {
     }
 
     @ViewBuilder private func content(_ r: WeekReview) -> some View {
-        if !r.rewards.isEmpty { facts("Went well", r.rewards, "checkmark.circle.fill", .lavender) }
-        if !r.warnings.isEmpty { facts("Worth a look", r.warnings, "exclamationmark.circle.fill", .honey) }
+        // The first one already stands at the top.
+        let well = Array(r.rewards.dropFirst()), look = r.rewards.isEmpty ? Array(r.warnings.dropFirst()) : r.warnings
+        if !well.isEmpty { facts("Also went well", well, "checkmark.circle.fill", .lavender) }
+        if !look.isEmpty { facts(r.rewards.isEmpty ? "Also worth a look" : "Worth a look", look, "exclamationmark.circle.fill", .honey) }
         if !r.still.isEmpty {
             Card { Text(r.still.joined(separator: ". ") + ".").foregroundStyle(Color.muted) }
         } else if r.rewards.isEmpty, r.warnings.isEmpty, health.finished {
@@ -102,22 +104,35 @@ struct WeeklySummaryView: View {
         suggestion(r)
     }
 
+    /// What to read first: the best news, otherwise the first thing worth a look. Never a grade.
+    private func lead(_ r: WeekReview) -> WeekFact? { r.rewards.first ?? r.warnings.first }
+
+    private func hero(_ f: WeekFact) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(f.text).font(.hero).foregroundStyle(Color.ink)
+            if let detail = f.detail { Text(detail).foregroundStyle(Color.muted) }
+            if let tip = f.tip { Text(tip) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle(title)
-            Card { VStack(alignment: .leading, spacing: 14, content: content) }
+            Card { VStack(alignment: .leading, spacing: 16, content: content) }
         }
     }
 
     private func facts(_ title: String, _ all: [WeekFact], _ symbol: String, _ color: Color) -> some View {
         section(title) {
             ForEach(all) { f in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(f.text).font(.headline)
-                        if let detail = f.detail { Text(detail).font(.subheadline).foregroundStyle(Color.muted) }
-                        if let tip = f.tip { Text(tip).font(.subheadline) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(f.text).font(.strong)
+                        if let detail = f.detail { Text(detail).font(.small).foregroundStyle(Color.muted) }
+                        if let tip = f.tip { Text(tip).font(.body) }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -146,7 +161,7 @@ struct WeeklySummaryView: View {
             if let f = r.food {
                 Text((f.days < s.foodDays ? "Averages use only the \(f.days) finished \(f.days == 1 ? "day" : "days") with every meal logged or skipped and all calories known." : "Averages use logged days only.")
                      + (r.start < store.today.weekStart ? " Targets are the ones you have now." : ""))
-                    .font(.footnote).foregroundStyle(Color.muted)
+                    .font(.small).foregroundStyle(Color.muted)
             }
         }
     }
@@ -156,9 +171,9 @@ struct WeeklySummaryView: View {
             if let w = r.weight { line("Average weight", w.text, note: "\(w.readings) \(w.readings == 1 ? "weigh-in" : "weigh-ins")") }
             ForEach(r.trends) { f in
                 if let c = f.comparison {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(f.sentence)
-                        Text("\(f.metric.text(c.recent)) on average since \(c.recentFrom.brief), \(f.metric.text(c.earlier)) before").font(.footnote).foregroundStyle(Color.muted)
+                        Text("\(f.metric.text(c.recent)) on average since \(c.recentFrom.brief), \(f.metric.text(c.earlier)) before").font(.small).foregroundStyle(Color.muted)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -171,7 +186,7 @@ struct WeeklySummaryView: View {
             ForEach(r.changes) { c in
                 ViewThatFits(in: .horizontal) {
                     HStack { Text(c.name); Spacer(minLength: 12); change(c) }
-                    VStack(alignment: .leading, spacing: 2) { Text(c.name); change(c) }
+                    VStack(alignment: .leading, spacing: 0) { Text(c.name); change(c) }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(c.name): \(c.now), \(c.before) before")
@@ -182,16 +197,16 @@ struct WeeklySummaryView: View {
     private func change(_ c: WeekChange) -> some View {
         HStack(spacing: 8) {
             Text(c.before).foregroundStyle(Color.muted)
-            Image(systemName: "arrow.right").font(.caption).foregroundStyle(Color.muted)
+            Image(systemName: "arrow.right").font(.small).foregroundStyle(Color.muted)
             Text(c.now)
         }
         .monospacedDigit()
     }
 
     private func line(_ a: String, _ b: String, note: String = "") -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) { Text(a); Spacer(minLength: 12); Text(b).monospacedDigit() }
-            if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Color.muted) }
+            if !note.isEmpty { Text(note).font(.small).foregroundStyle(Color.muted) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -201,15 +216,15 @@ struct WeeklySummaryView: View {
     @ViewBuilder private func suggestion(_ r: WeekReview) -> some View {
         if let s = suggestions[r.start] {
             section("One change to try") {
-                Text(s.headline).font(.headline)
-                ForEach(s.wins, id: \.self) { Label($0, systemImage: "checkmark").font(.subheadline) }
-                Text(s.change).font(.subheadline)
+                Text(s.headline).font(.strong)
+                ForEach(s.wins, id: \.self) { Label($0, systemImage: "checkmark").font(.body) }
+                Text(s.change).font(.body)
             }
         } else if DeepSeekService.shared.isConnected, r.summary.loggedDays > 0 {
             VStack(alignment: .leading, spacing: 8) {
                 Button(asking ? "Thinking" : "Suggest one change") { suggest(r) }.buttonStyle(SoftButton()).disabled(asking)
-                Text("Sends only the week's activity and food totals to DeepSeek.").font(.footnote).foregroundStyle(Color.muted)
-                if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                Text("Sends only the week's activity and food totals to DeepSeek.").font(.small).foregroundStyle(Color.muted)
+                if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
             }
         }
     }

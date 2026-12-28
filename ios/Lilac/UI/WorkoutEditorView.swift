@@ -36,7 +36,7 @@ struct TargetRows: View {
 struct MusclePicker: View {
     @Binding var target: WorkoutTarget
     var body: some View {
-        List {
+        CardList {
             Section("Quick picks") {
                 ForEach(Focus.allCases) { f in
                     row(f.name, on: target.focus == f) { target = WorkoutTarget(f, style: target.style) }
@@ -84,6 +84,7 @@ struct WorkoutEditorView: View {
     @State private var drafting: Task<Void, Never>?
     @State private var estimate: Int?
     @State private var undo: [ExercisePick]?
+    @State private var connecting = false
     @State private var discarding = false
     @State private var naming = false
     @State private var newName = ""
@@ -106,7 +107,7 @@ struct WorkoutEditorView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     TextField(isSaved ? "Name" : edit.target.title, text: $edit.name).accessibilityLabel("Workout name")
                 } footer: {
@@ -157,6 +158,7 @@ struct WorkoutEditorView: View {
         .interactiveDismissDisabled(edit != original || isDrafting)
         .task { await load() }
         .task(id: edit.exercises) { await measure() }
+        .sheet(isPresented: $connecting, onDismiss: { Task { await load() } }) { SignInSheet(service: .tonal) }
     }
 
     // MARK: Exercises
@@ -169,7 +171,7 @@ struct WorkoutEditorView: View {
                     NavigationLink(value: e.id) { ExerciseLine(pick: e, group: groups[e.id]) }
                     Menu {
                         ExerciseActions(exercises: $edit.exercises, id: e.id)
-                    } label: { Image(systemName: "ellipsis").frame(width: 36, height: 44).contentShape(.rect) }
+                    } label: { Image(systemName: "ellipsis").frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Move or group \(e.name)")
                 }
@@ -185,8 +187,8 @@ struct WorkoutEditorView: View {
             .disabled(movements.isEmpty)
             if loading { HStack { Text("Loading Tonal's movements").foregroundStyle(Color.muted); Spacer(); ProgressView() } }
             if let problem {
-                Text(problem).font(.footnote).foregroundStyle(Color.muted)
-                Button("Try again") { Task { await load() } }
+                Text(problem).font(.small).foregroundStyle(Color.muted)
+                if TonalService.shared.isConnected { Button("Try again") { Task { await load() } } } else { Button("Connect Tonal") { connecting = true } }
             }
         } header: { Text("Exercises") } footer: {
             if edit.exercises.isEmpty {
@@ -235,7 +237,7 @@ struct WorkoutEditorView: View {
         (loading, problem) = (true, nil)
         defer { loading = false }
         do { movements = try await TonalService.shared.movements() } catch {
-            problem = TonalService.shared.isConnected ? error.localizedDescription : "Connect Tonal once in Settings to load its movements. After that you can build workouts without it."
+            problem = TonalService.shared.isConnected ? error.localizedDescription : "Connect Tonal once to load its movements. After that you can build workouts without it."
         }
     }
 
@@ -314,7 +316,7 @@ struct ExerciseDetail: View {
     }
 
     var body: some View {
-        List {
+        CardList {
             if let pick {
                 Section {
                     Stepper("\(pick.sets) set\(pick.sets == 1 ? "" : "s")", value: bind(\.sets, 3), in: ExerciseLimits.sets)
@@ -364,7 +366,7 @@ struct MovementPicker: View {
 
     var body: some View {
         let found = movements.matching(text, muscle: muscle, cablesOnly: cablesOnly)
-        List {
+        CardList {
             Section {
                 Picker("Muscle", selection: $muscle) {
                     Text("Any").tag(String?.none)
@@ -377,9 +379,9 @@ struct MovementPicker: View {
                     let added = exercises.count { $0.movementID == m.id }
                     Button { exercises.add(m, style: style) } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 Text(m.name).foregroundStyle(Color.ink)
-                                Text((m.muscleGroups + (m.onMachine ? [] : ["no cables"])).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+                                Text((m.muscleGroups + (m.onMachine ? [] : ["no cables"])).joined(separator: ", ")).font(.small).foregroundStyle(Color.muted)
                             }
                             Spacer()
                             if added > 1 { Text("\(added)").foregroundStyle(Color.lavender).monospacedDigit() }

@@ -19,11 +19,11 @@ struct UsualsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 current
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     SectionTitle("What you've really had")
                     Picker("How far back", selection: $window) { ForEach(Usuals.Window.allCases) { Text($0.name).tag($0) } }
                         .pickerStyle(.segmented)
-                    Text(basis(u)).font(.footnote).foregroundStyle(Color.muted)
+                    Text(basis(u)).font(.small).foregroundStyle(Color.muted)
                 }
                 if u.loggedDays > 0 {
                     UsualsSummaryCard(usuals: u)
@@ -33,8 +33,7 @@ struct UsualsView: View {
                     activities(u)
                 }
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.bottom, 32)
+            .padding(Space.edge)
         }
         .background(Color.canvas)
         .navigationTitle("Your usuals").navigationBarTitleDisplayMode(.inline)
@@ -49,14 +48,14 @@ struct UsualsView: View {
     @ViewBuilder private var current: some View {
         let week = store.usualWeek
         let meals = week.meals.filter { !$0.items.isEmpty }, days = Weekday.allCases.filter { !week.activities(on: $0).isEmpty }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Your usual week")
             if meals.isEmpty, days.isEmpty {
-                Text("Nothing here yet. Make a meal your usual in Meals, or a day's activities in Week, and it fills in from then on.").font(.footnote).foregroundStyle(Color.muted)
+                Text("Nothing here yet. Make a meal your usual in Meals, or a day's activities in Week, and it fills in from then on.").font(.small).foregroundStyle(Color.muted)
             }
             if !meals.isEmpty {
                 Card {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 16) {
                         ForEach(meals) { m in
                             usual(m.title.map { "\(m.slot.name), \($0)" } ?? m.slot.name, m.items.map { "\($0.name) \(amount($0.quantity, $0.unit))" })
                             if m.id != meals.last?.id { Divider() }
@@ -66,7 +65,7 @@ struct UsualsView: View {
             }
             if !days.isEmpty {
                 Card {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 16) {
                         ForEach(days) { d in
                             usual(d.name, week.activities(on: d).map { "\($0.title) \($0.minutes) min" })
                             if d != days.last { Divider() }
@@ -78,9 +77,9 @@ struct UsualsView: View {
     }
 
     private func usual(_ title: String, _ what: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
-            Text(what.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+            Text(what.joined(separator: ", ")).font(.small).foregroundStyle(Color.muted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -91,14 +90,14 @@ struct UsualsView: View {
     }
 
     private func bar(_ change: Change) -> some View {
-        HStack(spacing: 12) {
-            Text(change.text).font(.subheadline)
+        HStack(spacing: 8) {
+            Text(change.text).font(.body)
             Spacer(minLength: 0)
-            Button("Undo") { change.undo(); last = nil }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-            Button("Close", systemImage: "xmark") { last = nil }.labelStyle(.iconOnly).font(.footnote).foregroundStyle(Color.muted).frame(width: 36, height: 44)
+            Button("Undo") { change.undo(); last = nil }.font(.strong).frame(minHeight: Space.touch)
+            Button("Close", systemImage: "xmark") { last = nil }.labelStyle(.iconOnly).font(.small).foregroundStyle(Color.muted).frame(width: Space.touch, height: Space.touch)
         }
-        .padding(.horizontal, 16).padding(.vertical, 6)
-        .background(Color.lavenderSoft, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Color.lavenderSoft, in: .rect(cornerRadius: 16))
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 
@@ -113,13 +112,13 @@ struct UsualsView: View {
 
     @ViewBuilder private func suggestions(_ u: Usuals) -> some View {
         let meals = u.mealSuggestions(for: store.usualWeek), days = u.activitySuggestions(for: store.usualWeek)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Suggested usuals")
             if meals.isEmpty, days.isEmpty {
                 Text(u.slots.contains { $0.meals >= Usuals.enoughMeals } || u.weekdays.contains { $0.logged >= Usuals.enoughWeekdays }
                     ? "No changes to suggest from these days."
                     : "Suggestions start at \(Usuals.enoughMeals) logged meals of one kind, or \(Usuals.enoughWeekdays) logged days on the same weekday.")
-                    .font(.footnote).foregroundStyle(Color.muted)
+                    .font(.small).foregroundStyle(Color.muted)
             } else {
                 ForEach(meals) { s in
                     card(s.meal.slot.name, s.changes, kept: s.kept, button: "Make this my usual \(s.meal.slot.name.lowercased())") { accept(s) }
@@ -127,27 +126,27 @@ struct UsualsView: View {
                 ForEach(days) { s in
                     card(s.weekday.name, s.changes, kept: s.kept, button: "Make this my usual \(s.weekday.name)") { accept(s) }
                 }
-                Text("This changes your usual week, and today and the days ahead where they still follow it.").font(.footnote).foregroundStyle(Color.muted)
+                Text("This changes your usual week, and today and the days ahead where they still follow it.").font(.small).foregroundStyle(Color.muted)
             }
         }
     }
 
     private func card(_ title: String, _ changes: [UsualChange], kept: [String], button: String, accept: @escaping () -> Void) -> some View {
         Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(title).font(.headline)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(title).font(.strong)
                 ForEach(changes) { c in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: c.kind.symbol).foregroundStyle(Color.lavender).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: c.kind.symbol).foregroundStyle(Color.muted).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
                             Text("\(c.kind.verb) \(c.text)")
-                            Text(c.evidence).font(.footnote).foregroundStyle(Color.muted)
+                            Text(c.evidence).font(.small).foregroundStyle(Color.muted)
                         }
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if !kept.isEmpty { Text("Stays the same: \(kept.joined(separator: ", "))").font(.footnote).foregroundStyle(Color.muted) }
-                Button(button, systemImage: "repeat", action: accept).font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                if !kept.isEmpty { Text("Stays the same: \(kept.joined(separator: ", "))").font(.small).foregroundStyle(Color.muted) }
+                Button(button, systemImage: "repeat", action: accept).font(.strong).frame(minHeight: Space.touch)
             }
         }
     }
@@ -169,7 +168,7 @@ struct UsualsView: View {
     private func slot(_ s: Usuals.Slot) -> some View {
         let thing = s.slot.name.lowercased(), record = store.day(store.today)
         let foods = Array(s.foods.prefix(5)), past = s.pastMeals.filter { $0.items.count > 1 }.prefix(3)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             SectionTitle(s.slot.name)
             Card {
                 VStack(alignment: .leading, spacing: 0) {
@@ -184,7 +183,7 @@ struct UsualsView: View {
             if !past.isEmpty {
                 Card {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Have a whole \(thing) again").font(.subheadline).foregroundStyle(Color.muted).padding(.bottom, 4)
+                        Text("Have a whole \(thing) again").font(.small).foregroundStyle(Color.muted).padding(.bottom, 8)
                         ForEach(past) { p in
                             let reuse = MealReuse(p, in: s.slot, of: record, usual: store.usualWeek)
                             let names = p.items.map(\.name).joined(separator: ", ")
@@ -208,7 +207,7 @@ struct UsualsView: View {
     @ViewBuilder private func extras(_ u: Usuals) -> some View {
         let often = Array(u.extras.filter { $0.days >= 2 }.prefix(5))
         if !often.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Frequent extras")
                 Card {
                     VStack(alignment: .leading, spacing: 0) {
@@ -232,39 +231,39 @@ struct UsualsView: View {
     }
 
     private func row(_ title: String, _ detail: String, action: String, isThere: Bool, add: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                Text(detail).font(.small).foregroundStyle(Color.muted)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             if isThere {
-                Text("On today").font(.footnote).foregroundStyle(Color.muted)
+                Text("On today").font(.small).foregroundStyle(Color.muted)
             } else {
-                Button(action, systemImage: "plus.circle", action: add).labelStyle(.iconOnly).font(.title2).frame(width: 44, height: 44).contentShape(.rect)
+                Button(action, systemImage: "plus.circle", action: add).labelStyle(.iconOnly).font(.heading).frame(width: Space.touch, height: Space.touch).contentShape(.rect)
             }
         }
-        .padding(.vertical, 6).frame(minHeight: 52)
+        .padding(.vertical, 8).frame(minHeight: 56)
     }
 
     // MARK: Activities
 
     @ViewBuilder private func activities(_ u: Usuals) -> some View {
         if !u.weekdays.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Activities")
                 Card {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 16) {
                         ForEach(u.weekdays) { d in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(d.weekday.name).font(.subheadline).foregroundStyle(Color.muted)
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(d.weekday.name).font(.small).foregroundStyle(Color.muted)
                                 ForEach(d.activities) { a in
-                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                        Image(systemName: a.activity.kind.symbol).font(.footnote).foregroundStyle(Color.lavender).accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 1) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        Image(systemName: a.activity.kind.symbol).font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
+                                        VStack(alignment: .leading, spacing: 0) {
                                             Text(Usuals.name(a.activity, a.isRepeat))
-                                            Text("On \(Usuals.count(a.times, of: d.logged, d.weekday.name))").font(.footnote).foregroundStyle(Color.muted)
+                                            Text("On \(Usuals.count(a.times, of: d.logged, d.weekday.name))").font(.small).foregroundStyle(Color.muted)
                                         }
                                     }
                                     .accessibilityElement(children: .combine)
@@ -306,18 +305,18 @@ private struct UsualsSummaryCard: View {
         let facts = usuals.facts, answer = writer.answers[facts], busy = writer.asking.contains(facts)
         let _ = store.connectionsVersion
         Card {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(usuals.isEnough ? answer ?? usuals.summary : usuals.summary).fixedSize(horizontal: false, vertical: true)
                 if usuals.isEnough, facts.count >= 2 {
                     if answer != nil {
-                        Text("Put together by DeepSeek. The counts are Lilac's.").font(.footnote).foregroundStyle(Color.muted)
+                        Text("Put together by DeepSeek. The counts are Lilac's.").font(.small).foregroundStyle(Color.muted)
                     } else if DeepSeekService.shared.isConnected {
                         Button { writer.ask(facts) } label: {
                             HStack(spacing: 8) { Text(busy ? "Summarizing" : "Summarize with DeepSeek"); if busy { ProgressView() } }
                         }
-                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44).disabled(busy)
-                        Text("Sends only food names, typical amounts, activities and how often each came up.").font(.footnote).foregroundStyle(Color.muted)
-                        if let problem = writer.problems[facts] { Text("\(problem) This is Lilac's own summary.").font(.footnote).foregroundStyle(Color.rose) }
+                        .font(.strong).frame(minHeight: Space.touch).disabled(busy)
+                        Text("Sends only food names, typical amounts, activities and how often each came up.").font(.small).foregroundStyle(Color.muted)
+                        if let problem = writer.problems[facts] { Text("\(problem) This is Lilac's own summary.").font(.small).foregroundStyle(Color.rose) }
                     }
                 }
             }

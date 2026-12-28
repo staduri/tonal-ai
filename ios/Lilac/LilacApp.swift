@@ -131,13 +131,13 @@ struct CouldNotOpenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            Text("Lilac can't open your data").font(.title.weight(.bold)).fontDesign(.rounded)
+            Text("Lilac can't open your data").font(.hero)
             Text("Nothing has been deleted. Try again first. If that doesn't help, restore your latest backup; the unreadable file is kept.")
-            if let p = store.openProblem { Text(p).font(.footnote).foregroundStyle(Color.muted) }
+            if let p = store.openProblem { Text(p).font(.small).foregroundStyle(Color.muted) }
             Spacer()
             Button("Try again") { store.open(); Task { await store.refresh() } }.buttonStyle(FilledButton())
-            RestoreButton().frame(maxWidth: .infinity, minHeight: 44)
+            RestoreButton().frame(maxWidth: .infinity, minHeight: Space.touch)
         }
-        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(Color.canvas)
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(Color.canvas)
     }
 }

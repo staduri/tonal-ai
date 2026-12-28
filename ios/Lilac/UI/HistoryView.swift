@@ -6,14 +6,14 @@ struct HistoryLink: View {
     var body: some View {
         NavigationLink { HistoryView() } label: {
             Card {
-                HStack(spacing: 14) {
-                    Image(systemName: "clock.arrow.circlepath").font(.title3).foregroundStyle(Color.lavender).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("History").font(.headline).foregroundStyle(Color.ink)
-                        Text("Look back at any day, or search").font(.footnote).foregroundStyle(Color.muted)
+                HStack(spacing: 16) {
+                    Image(systemName: "clock.arrow.circlepath").font(.heading).foregroundStyle(Color.muted).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("History").font(.strong).foregroundStyle(Color.ink)
+                        Text("Look back at any day, or search").font(.small).foregroundStyle(Color.muted)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
                 }
             }
             .contentShape(.rect)
@@ -63,21 +63,21 @@ private struct HistoryCalendar: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 24) {
                 HStack {
-                    Button { month = month.adding(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                    Button { month = month.adding(-1) } label: { Image(systemName: "chevron.left").frame(width: Space.touch, height: Space.touch) }
                         .accessibilityLabel("Previous month").disabled(month <= earliest)
                     Spacer()
                     Button { jumping = true } label: {
-                        HStack(spacing: 6) {
-                            Text(month.title).font(.headline)
-                            Image(systemName: "chevron.down").font(.footnote)
+                        HStack(spacing: 8) {
+                            Text(month.title).font(.strong)
+                            Image(systemName: "chevron.down").font(.small)
                         }
-                        .frame(minHeight: 44).contentShape(.rect)
+                        .frame(minHeight: Space.touch).contentShape(.rect)
                     }
                     .accessibilityHint("Choose another month")
                     Spacer()
-                    Button { month = month.adding(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                    Button { month = month.adding(1) } label: { Image(systemName: "chevron.right").frame(width: Space.touch, height: Space.touch) }
                         .accessibilityLabel("Next month").disabled(month >= current)
                 }
                 Card { grid }
@@ -85,9 +85,9 @@ private struct HistoryCalendar: View {
                     Label { Text("Activity done") } icon: { ActivityMark() }
                     Label { Text("Food logged") } icon: { FoodMark() }
                 }
-                .font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                .font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
             }
-            .padding(.horizontal, Space.edge).padding(.bottom, 32)
+            .padding(.horizontal, Space.edge).padding(.bottom, 24)
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Today") { month = current }.disabled(month == current) } }
         .sheet(isPresented: $jumping) { MonthPicker(month: $month, range: earliest...current) }
@@ -95,18 +95,32 @@ private struct HistoryCalendar: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-            ForEach(Weekday.allCases) { d in
-                Text(d.short.prefix(1)).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true)
-            }
-            ForEach(0..<month.blanks, id: \.self) { _ in Color.clear.accessibilityHidden(true) }
-            ForEach(month.days) { d in
-                if d <= store.today {
-                    NavigationLink { HistoryDayView(day: d) } label: { cell(d) }.buttonStyle(.plain)
-                } else {
-                    number(d).foregroundStyle(Color.muted.opacity(0.5)).frame(maxWidth: .infinity, minHeight: 50, alignment: .top).accessibilityHidden(true)
+        let cells: [DayKey?] = Array(repeating: nil, count: month.blanks) + month.days
+        // Not lazy: a lazy grid guessed its height wrong and the last week fell out of the card.
+        return Grid(horizontalSpacing: 0, verticalSpacing: 8) {
+            GridRow {
+                ForEach(Weekday.allCases) { d in
+                    Text(d.short.prefix(1)).font(.small).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity).accessibilityHidden(true)
                 }
             }
+            ForEach(Array(stride(from: 0, to: cells.count, by: 7)), id: \.self) { start in
+                GridRow {
+                    ForEach(0..<7, id: \.self) { n in
+                        if start + n < cells.count, let d = cells[start + n] { dayCell(d) } else {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1).accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func dayCell(_ d: DayKey) -> some View {
+        if d <= store.today {
+            NavigationLink { HistoryDayView(day: d) } label: { cell(d) }.buttonStyle(.plain)
+        } else {
+            number(d).foregroundStyle(Color.muted.opacity(0.5)).frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .top).accessibilityHidden(true)
         }
     }
 
@@ -116,16 +130,16 @@ private struct HistoryCalendar: View {
 
     private func cell(_ d: DayKey) -> some View {
         let marks = DayHistory.marks(store.days[d]), isToday = d == store.today
-        return VStack(spacing: 2) {
+        return VStack(spacing: 0) {
             number(d).fontWeight(isToday ? .bold : .regular).foregroundStyle(isToday ? Color.lavender : Color.ink)
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
                 if marks.activity { ActivityMark() }
                 if marks.food { FoodMark() }
             }
             .frame(height: 8)
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 50)
+        .frame(maxWidth: .infinity, minHeight: Space.touch)
         .background(isToday ? Color.lavenderSoft : .clear, in: .rect(cornerRadius: 12))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
@@ -158,22 +172,22 @@ private struct MonthPicker: View {
             ScrollView {
                 VStack(spacing: 16) {
                     HStack {
-                        Button { year -= 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                        Button { year -= 1 } label: { Image(systemName: "chevron.left").frame(width: Space.touch, height: Space.touch) }
                             .accessibilityLabel("Previous year").disabled(year <= range.lowerBound.year)
                         Spacer()
-                        Text(String(year)).font(.title3.weight(.semibold)).fontDesign(.rounded)
+                        Text(String(year)).font(.heading)
                         Spacer()
-                        Button { year += 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                        Button { year += 1 } label: { Image(systemName: "chevron.right").frame(width: Space.touch, height: Space.touch) }
                             .accessibilityLabel("Next year").disabled(year >= range.upperBound.year)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
                         ForEach(1...12, id: \.self) { n in
                             let m = DayHistory.Month(year: year, month: n), isOn = m == month, isOpen = range.contains(m)
                             Button { month = m; dismiss() } label: {
                                 Text(m.first.date(minute: 720).formatted(.dateTime.month(.abbreviated)))
                                     .frame(maxWidth: .infinity, minHeight: 48)
                                     .foregroundStyle(isOn ? Color.onLavender : isOpen ? Color.ink : Color.muted.opacity(0.5))
-                                    .background(isOn ? Color.lavender : Color.card, in: .rect(cornerRadius: 12))
+                                    .background(isOn ? Color.lavender : Color.card, in: .rect(cornerRadius: 16))
                             }
                             .buttonStyle(.plain).disabled(!isOpen)
                             .accessibilityLabel(m.title).accessibilityAddTraits(isOn ? .isSelected : [])
@@ -228,13 +242,13 @@ private struct HistoryList: View {
     }
 
     var body: some View {
-        List {
+        CardList {
             Section {
                 filterMenu
                 if let result, let latest = result.latest, isNarrowed {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Last: \(latest.full)").font(.headline)
-                        Text("\(DayHistory.ago(latest, today: store.today).capitalizedFirst). \(result.count) \(result.count == 1 ? "day" : "days") in all.").font(.subheadline).foregroundStyle(Color.muted)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Last: \(latest.full)").font(.strong)
+                        Text("\(DayHistory.ago(latest, today: store.today).capitalizedFirst). \(result.count) \(result.count == 1 ? "day" : "days") in all.").font(.small).foregroundStyle(Color.muted)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -248,9 +262,9 @@ private struct HistoryList: View {
                 Section(m.month.title) {
                     ForEach(m.days) { d in
                         NavigationLink { HistoryDayView(day: d.day) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 Text(d.day == store.today ? "Today" : d.day.long)
-                                Text(d.line).font(.footnote).foregroundStyle(Color.muted).lineLimit(3)
+                                Text(d.line).font(.small).foregroundStyle(Color.muted).lineLimit(3)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -299,7 +313,7 @@ private struct HistoryList: View {
                 Text("Show").foregroundStyle(Color.ink)
                 Spacer()
                 Text(filterName).foregroundStyle(Color.lavender)
-                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.lavender)
+                Image(systemName: "chevron.up.chevron.down").font(.small).foregroundStyle(Color.lavender)
             }
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         }
@@ -390,26 +404,26 @@ struct HistoryDayView: View {
         HStack {
             SectionTitle(title)
             Spacer()
-            Button("Edit") { sheet = edit }.frame(minHeight: 44).accessibilityLabel("Edit \(title.lowercased())")
+            Button("Edit") { sheet = edit }.frame(minHeight: Space.touch).accessibilityLabel("Edit \(title.lowercased())")
         }
     }
 
     // MARK: Activities
 
     private func activities(_ record: DayRecord) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             header("Activities", edit: .activities)
             Card {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 16) {
                     if record.activities.isEmpty { Text("None").foregroundStyle(Color.muted) }
                     ForEach(record.activities) { a in
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 4) {
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            HStack(spacing: 8) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Image(systemName: a.kind.symbol).foregroundStyle(a.status == .done ? Color.lavender : Color.muted).accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: 0) {
                                         Text(a.title)
-                                        Text(detail(a)).font(.footnote).foregroundStyle(Color.muted)
+                                        Text(detail(a)).font(.small).foregroundStyle(Color.muted)
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
@@ -418,9 +432,9 @@ struct HistoryDayView: View {
                             }
                             if let w = a.workout, !w.exercises.isEmpty {
                                 DisclosureGroup("Workout as built") {
-                                    VStack(spacing: 10) { ForEach(w.exercises) { ExerciseLine(pick: $0) } }.padding(.top, 8)
+                                    VStack(spacing: 8) { ForEach(w.exercises) { ExerciseLine(pick: $0) } }.padding(.top, 8)
                                 }
-                                .font(.subheadline)
+                                .font(.body)
                             }
                         }
                         if a.id != record.activities.last?.id { Divider() }
@@ -454,7 +468,7 @@ struct HistoryDayView: View {
 
     private func food(_ record: DayRecord) -> some View {
         let hasFood = DayHistory.marks(record).food, unknown = DayHistory.unknownFoods(record)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 SectionTitle("Food")
                 Spacer()
@@ -465,15 +479,15 @@ struct HistoryDayView: View {
                         Button("Remove \(e.name)", systemImage: "trash", role: .destructive) { store.edit(day) { $0.extras.removeAll { $0.id == e.id } } }
                     }
                 }
-                .frame(minHeight: 44).accessibilityLabel("Edit food")
+                .frame(minHeight: Space.touch).accessibilityLabel("Edit food")
             }
             Card {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if hasFood {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(kcal(record.eaten.kcal)) eaten").font(.headline)
-                            Text("\(grams(record.eaten.protein)) protein, \(grams(record.eaten.carbs)) carbs, \(grams(record.eaten.fat)) fat").font(.footnote).foregroundStyle(Color.muted)
-                            if unknown > 0 { Text("Without \(unknown) \(unknown == 1 ? "food" : "foods") nobody knows the calories of.").font(.footnote).foregroundStyle(Color.muted) }
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(kcal(record.eaten.kcal)) eaten").font(.strong)
+                            Text("\(grams(record.eaten.protein)) protein, \(grams(record.eaten.carbs)) carbs, \(grams(record.eaten.fat)) fat").font(.small).foregroundStyle(Color.muted)
+                            if unknown > 0 { Text("Without \(unknown) \(unknown == 1 ? "food" : "foods") nobody knows the calories of.").font(.small).foregroundStyle(Color.muted) }
                         }
                         .accessibilityElement(children: .combine)
                     } else {
@@ -483,8 +497,8 @@ struct HistoryDayView: View {
                         let eaten = DayHistory.eatenItems(m)
                         Divider()
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(m.title ?? m.slot.name).font(.subheadline.weight(.semibold))
-                            if eaten.isEmpty { Text(m.skipped ? "Skipped" : "Nothing logged").font(.subheadline).foregroundStyle(Color.muted) }
+                            Text(m.title ?? m.slot.name).font(.strong)
+                            if eaten.isEmpty { Text(m.skipped ? "Skipped" : "Nothing logged").font(.small).foregroundStyle(Color.muted) }
                             ForEach(eaten) { item in
                                 row(item.name, amount(item.eaten ?? 0, item.unit), item.macrosUnknown == true ? "calories unknown" : kcal(item.eatenMacros.kcal) + (item.estimated == true ? ", estimate" : ""))
                             }
@@ -493,7 +507,7 @@ struct HistoryDayView: View {
                     if !record.extras.isEmpty {
                         Divider()
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Extras").font(.subheadline.weight(.semibold))
+                            Text("Extras").font(.strong)
                             ForEach(record.extras) { e in row(e.name, e.amount, kcal(e.macros.kcal) + (e.estimated ? ", estimate" : "")) }
                         }
                     }
@@ -506,12 +520,12 @@ struct HistoryDayView: View {
 
     private func row(_ name: String, _ amount: String, _ energy: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(name)
-                Text(energy).font(.footnote).foregroundStyle(Color.muted)
+                Text(energy).font(.small).foregroundStyle(Color.muted)
             }
             Spacer()
-            Text(amount).font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted).multilineTextAlignment(.trailing)
+            Text(amount).font(.small.monospacedDigit()).foregroundStyle(Color.muted).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -520,10 +534,10 @@ struct HistoryDayView: View {
 
     private func checkIn(_ record: DayRecord) -> some View {
         let facts = DayHistory.facts(record.checkIn)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             header("Check-in", edit: .checkIn)
             Card {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     if facts.isEmpty { Text(day == store.today ? "Not filled in yet" : "Not filled in").foregroundStyle(Color.muted) }
                     ForEach(facts) { LabeledContent($0.name, value: $0.value) }
                 }
@@ -538,12 +552,12 @@ struct HistoryDayView: View {
         let scale: [(name: String, value: String)] = [
             ("Weight", store.health.weight, " kg"), ("Body fat", store.health.bodyFat, "%"), ("Lean mass", store.health.leanMass, " kg"),
         ].compactMap { name, points, unit in points.first { $0.day == day }.map { (name, $0.value.formatted(.number.precision(.fractionLength(1))) + unit) } }
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             if !typed.isEmpty || !scale.isEmpty { SectionTitle("Measurements") }
             ForEach(typed) { m in
                 Button { sheet = .measurement(m) } label: {
                     Card {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
                             if let w = m.weightKg { LabeledContent("Weight", value: "\(w.formatted()) kg") }
                             ForEach(BodyMeasurement.fields, id: \.name) { f in
                                 if let v = m[keyPath: f.path] { LabeledContent(f.name, value: "\(v.formatted()) cm") }
@@ -551,7 +565,7 @@ struct HistoryDayView: View {
                             if let bf = m.navyBodyFat(sex: store.profile.sex, heightCm: store.profile.heightCm) {
                                 LabeledContent("Body fat, tape formula", value: "\(bf.formatted(.number.precision(.fractionLength(1))))%")
                             }
-                            if m.dateEstimated { Text("The date is approximate.").font(.footnote).foregroundStyle(Color.muted) }
+                            if m.dateEstimated { Text("The date is approximate.").font(.small).foregroundStyle(Color.muted) }
                             Text("Edit").foregroundStyle(Color.lavender)
                         }
                     }
@@ -561,9 +575,9 @@ struct HistoryDayView: View {
             }
             if !scale.isEmpty {
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(scale, id: \.name) { LabeledContent($0.name, value: $0.value) }
-                        Text("From Apple Health").font(.footnote).foregroundStyle(Color.muted)
+                        Text("From Apple Health").font(.small).foregroundStyle(Color.muted)
                     }
                 }
             } else if healthAsked, !store.health.answered || day.days(until: store.today) > 1090 {
@@ -572,7 +586,7 @@ struct HistoryDayView: View {
         }
     }
 
-    private func quiet(_ text: String) -> some View { Text(text).font(.footnote).foregroundStyle(Color.muted) }
+    private func quiet(_ text: String) -> some View { Text(text).font(.small).foregroundStyle(Color.muted) }
 }
 
 private extension DayHistory.Month {

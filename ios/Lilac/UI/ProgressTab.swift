@@ -24,7 +24,6 @@ struct ProgressTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    HistoryLink()
                     Picker("Range", selection: $range) {
                         Text("3 months").tag(90); Text("1 year").tag(365); Text("All").tag(36_500)
                     }
@@ -33,14 +32,14 @@ struct ProgressTab: View {
                     fatCard
                     energyCard
                     weekCard
+                    HistoryLink()
                     measurementsCard
                     ProgressPhotosCard()
                 }
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 32)
+                .padding(Space.edge)
             }
             .background(Color.canvas)
-            .navigationTitle("Progress")
+            .navigationTitle("Progress").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add measurements", systemImage: "plus") { adding = true } } }
             .navigationDestination(item: $router.summary) { WeeklySummaryView(week: $0.week).id($0.id) }
             .sheet(isPresented: $adding) { MeasureSheet() }
@@ -59,18 +58,18 @@ struct ProgressTab: View {
 
     private var weightCard: some View {
         let shown = inRange(weights), smooth = inRange(Trend.smoothed(weights))
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Weight")
             Card {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let now = Trend.smoothed(weights).last {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(now.value.formatted(.number.precision(.fractionLength(1)))).font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                            Text(now.value.formatted(.number.precision(.fractionLength(1)))).font(.hero)
                             Text("kg").foregroundStyle(Color.muted)
                             Spacer()
-                            if let g = store.profile.goalWeightKg { Text("Goal \(g.formatted()) kg").font(.subheadline).foregroundStyle(Color.muted) }
+                            if let g = store.profile.goalWeightKg { Text("Goal \(g.formatted()) kg").font(.small).foregroundStyle(Color.muted) }
                         }
-                        Text(pace(now)).font(.subheadline).foregroundStyle(Color.muted)
+                        Text(pace(now)).font(.small).foregroundStyle(Color.muted)
                     }
                     if shown.isEmpty {
                         Text(weights.isEmpty ? "Step on your Hume scale and let its app share with Apple Health, or add a weight here." : "No readings in this range.").foregroundStyle(Color.muted)
@@ -98,12 +97,12 @@ struct ProgressTab: View {
 
     @ViewBuilder private var energyCard: some View {
         if let e = EnergyCheck(days: Array(store.days.values), weights: weights, profile: store.profile, today: store.today) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Calorie target")
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("You burn about \(kcal((e.burn / 10).rounded() * 10)) a day.").font(.headline)
-                        Text("Worked out from \(e.loggedDays) logged days and how your weight moved.").font(.subheadline).foregroundStyle(Color.muted)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("You burn about \(kcal((e.burn / 10).rounded() * 10)) a day.").font(.strong)
+                        Text("Worked out from \(e.loggedDays) logged days and how your weight moved.").font(.small).foregroundStyle(Color.muted)
                         if e.isWorthChanging(store.profile.kcalTarget) {
                             Button("Change target from \(Int(store.profile.kcalTarget)) to \(Int(e.suggested))") {
                                 var p = store.profile
@@ -111,7 +110,7 @@ struct ProgressTab: View {
                                 store.setProfile(p)
                             }
                             .buttonStyle(SoftButton())
-                        } else { Text("Your target of \(Int(store.profile.kcalTarget)) still fits.").font(.subheadline) }
+                        } else { Text("Your target of \(Int(store.profile.kcalTarget)) still fits.").font(.body) }
                     }
                 }
             }
@@ -121,10 +120,10 @@ struct ProgressTab: View {
     @ViewBuilder private var fatCard: some View {
         let scale = inRange(store.health.bodyFat), tape = inRange(navy)
         if scale.count > 1 || tape.count > 1 {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Body fat")
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Chart {
                             ForEach(scale) { p in
                                 LineMark(x: .value("Day", p.day.date(minute: 720)), y: .value("%", p.value), series: .value("Source", "Scale")).foregroundStyle(by: .value("Source", "Scale"))
@@ -137,7 +136,7 @@ struct ProgressTab: View {
                         .chartForegroundStyleScale(["Scale": Color.lavender, "Tape": Color.honey])
                         .chartYScale(domain: span((scale + tape).map(\.value)))
                         .frame(height: 150)
-                        Text("The scale and the tape formula measure differently. Compare each with itself.").font(.footnote).foregroundStyle(Color.muted)
+                        Text("The scale and the tape formula measure differently. Compare each with itself.").font(.small).foregroundStyle(Color.muted)
                     }
                 }
             }
@@ -148,16 +147,16 @@ struct ProgressTab: View {
 
     private var weekCard: some View {
         let s = summary
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 SectionTitle("This week")
                 Spacer()
                 if s.isWorthSharing {
-                    Button("Share", systemImage: "square.and.arrow.up") { sharing = .week(store.today.weekStart) }.font(.subheadline.weight(.semibold))
+                    Button("Share", systemImage: "square.and.arrow.up") { sharing = .week(store.today.weekStart) }.font(.strong).frame(minHeight: Space.touch)
                 }
             }
             Card {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 16) {
                     // Only what was planned: "0 of 0" reads like a failure.
                     if s.sessionsPlanned + s.cardioPlanned + s.walksPlanned + s.otherPlanned > 0 { line("Days on plan, rest included", "\(s.daysOnPlan) of \(s.elapsedDays)") }
                     if s.sessionsPlanned > 0 { line("Strength", "\(s.sessionsDone) of \(s.sessionsPlanned)") }
@@ -172,9 +171,9 @@ struct ProgressTab: View {
                         HStack {
                             Text("Weekly summary").foregroundStyle(Color.lavender)
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                            Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
                         }
-                        .frame(minHeight: 44).contentShape(.rect)
+                        .frame(minHeight: Space.touch).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
@@ -189,7 +188,7 @@ struct ProgressTab: View {
     private var measurementsCard: some View {
         // Newest first. The photos sit below, so a long list stays folded.
         let shown = showsAll ? store.measurements : Array(store.measurements.prefix(4))
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Measurements")
             if store.measurements.isEmpty {
                 Button("Add your first measurements", systemImage: "plus") { adding = true }.buttonStyle(SoftButton())
@@ -199,16 +198,16 @@ struct ProgressTab: View {
                         ForEach(shown) { m in
                             Button { measuring = m } label: {
                                 HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: 0) {
                                         Text(m.day.date(minute: 720).formatted(date: .abbreviated, time: .omitted) + (m.dateEstimated ? " (about)" : ""))
                                         let tape = BodyMeasurement.fields.compactMap { f in m[keyPath: f.path].map { "\(f.name) \($0.formatted())" } }.prefix(3)
-                                        if !tape.isEmpty { Text(tape.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted) }
+                                        if !tape.isEmpty { Text(tape.joined(separator: ", ")).font(.small).foregroundStyle(Color.muted) }
                                         PhotoCountLine(measurement: m.id)
                                     }
                                     Spacer()
                                     if let w = m.weightKg { Text("\(w.formatted()) kg").foregroundStyle(Color.muted) }
                                 }
-                                .padding(.vertical, 6).frame(minHeight: 52).contentShape(.rect)
+                                .padding(.vertical, 8).frame(minHeight: 56).contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             if m.id != shown.last?.id { Divider() }
@@ -232,11 +231,12 @@ struct WeightSheet: View {
     @AppStorage("health.asked") private var healthAsked = false
     var day: DayKey
     @State private var weight: Double?
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section { OptionalNumber(title: "Weight", unit: "kg", value: $weight) } footer: {
+            CardForm {
+                Section { OptionalNumber(title: "Weight", unit: "kg", value: $weight).focused($typing) } footer: {
                     if healthAsked { Text("Apple Health has no new weigh-in yet. If your scale's app adds one later, that one is used.") }
                 }
             }
@@ -244,8 +244,11 @@ struct WeightSheet: View {
             .navigationTitle(day == store.today ? "Your weight" : "Weight, \(day.brief)").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!(weight.map { (20...400).contains($0) } ?? false)) }
             }
+            .safeAreaInset(edge: .bottom) {
+                Button("Save", action: save).buttonStyle(FilledButton()).disabled(!(weight.map { (20...400).contains($0) } ?? false)).padding(Space.edge)
+            }
+            .onAppear { typing = true }
         }
         .presentationDetents([.medium, .large])
     }
@@ -278,7 +281,7 @@ struct MeasureSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 DatePicker("Date", selection: Binding(get: { m.day.date(minute: 720) }, set: { m.day = DayKey($0); m.dateEstimated = false }), in: ...Date.now, displayedComponents: .date)
                 Section { OptionalNumber(title: "Weight", unit: "kg", value: $m.weightKg) } footer: { Text("Weigh-ins on your Hume scale come in through Apple Health.") }
                 Section {

@@ -12,9 +12,9 @@ struct ExerciseLine: View {
     }
 
     private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(pick.name).fixedSize(horizontal: false, vertical: true)
-            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.muted) }
+            if !detail.isEmpty { Text(detail).font(.small).foregroundStyle(Color.muted) }
         }
         .frame(minWidth: 130, idealWidth: 160, alignment: .leading)
     }
@@ -23,8 +23,8 @@ struct ExerciseLine: View {
     var body: some View {
         // LabeledContent drops the value to its own line as soon as the muscles run long, so rows stop lining up.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { words; Spacer(minLength: 0); amount }
-            VStack(alignment: .leading, spacing: 2) { words; amount }
+            HStack(spacing: 8) { words; Spacer(minLength: 0); amount }
+            VStack(alignment: .leading, spacing: 0) { words; amount }
         }
     }
 }
@@ -60,13 +60,13 @@ struct BuildWorkoutsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 if let line = sendingTitle ?? status { HStack { Text(line); Spacer(); ProgressView() } }
                 if let problem {
                     Text(problem)
                     Button("Try again") { Task { await prepare() } }
                 }
-                if let note { Text(note).font(.footnote).foregroundStyle(Color.muted) }
+                if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
                 ForEach($jobs) { $job in
                     Section {
                         if let draft = job.draft {
@@ -184,7 +184,11 @@ struct BuildWorkoutsView: View {
         let counts = movements.first { $0.id == e.movementID }?.countReps ?? e.countReps
         let same = TonalWorkoutBuilder.candidates(for: jobs[i].activity.target, movements: movements)
             .filter { !used.contains($0.id) && $0.muscleGroups.first == e.muscles.first && $0.countReps == counts }
-        guard let pick = same.randomElement() else { return }
+        guard let pick = same.randomElement() else {
+            jobs[i].problem = "Tonal has nothing else for this muscle."
+            return
+        }
+        jobs[i].problem = nil
         var new = ExercisePick(movement: pick, sets: e.sets, amount: e.amount, block: e.block)
         (new.mode, new.countReps) = (e.mode, e.countReps)
         jobs[i].draft?.exercises[at] = new

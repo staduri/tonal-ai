@@ -14,7 +14,7 @@ struct WorkoutLibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     Button("Create a workout", systemImage: "sparkles") { creating = Creating() }
                     NavigationLink { TonalBrowseView(day: nil) { creating = Creating(copying: $0) } } label: {
@@ -27,9 +27,9 @@ struct WorkoutLibraryView: View {
                 ForEach(store.savedWorkouts) { w in
                     HStack {
                         Button { editing = w } label: {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 Text(w.name).foregroundStyle(Color.ink)
-                                Text("\(w.exercises.count) exercise\(w.exercises.count == 1 ? "" : "s"), planned for \(w.minutes) min").font(.footnote).foregroundStyle(Color.muted)
+                                Text("\(w.exercises.count) exercise\(w.exercises.count == 1 ? "" : "s"), planned for \(w.minutes) min").font(.small).foregroundStyle(Color.muted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }
@@ -44,7 +44,7 @@ struct WorkoutLibraryView: View {
                             }
                             Button("Duplicate", systemImage: "plus.square.on.square") { store.saveWorkout(w.copy(among: store.savedWorkouts)) }
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = w }
-                        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect) }
+                        } label: { Image(systemName: "ellipsis").frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Use, duplicate or delete \(w.name)")
                     }
@@ -54,11 +54,19 @@ struct WorkoutLibraryView: View {
                     Button("Build one by hand", systemImage: "plus") {
                         editing = SavedWorkout(name: "", minutes: 40, exercises: [])
                     }
-                } footer: { if let note { Text(note) } }
+                }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle("Workouts").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // The list can be long, so this stays in view.
+            .safeAreaInset(edge: .bottom) {
+                if let note {
+                    Label(note, systemImage: "checkmark.circle.fill").foregroundStyle(Color.ink)
+                        .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
+                        .padding(.horizontal, Space.gap).background(Color.lavenderSoft, in: .rect(cornerRadius: 16)).padding(Space.edge)
+                }
+            }
             .sheet(item: $editing) { w in
                 WorkoutEditorView(edit: WorkoutEdit(w), day: nil, isOnTonal: false) { edit in
                     let others = Set(store.savedWorkouts.filter { $0.id != w.id }.map(\.name))
@@ -79,6 +87,9 @@ struct WorkoutLibraryView: View {
         var a = PlannedActivity(kind: .strength, minutes: w.minutes)
         a.apply(WorkoutEdit(w))
         store.edit(day) { $0.activities.append(a) }
-        if store.day(day).activities.contains(where: { $0.id == a.id }) { note = "Added \(w.name) to \(day.long)." }
+        if store.day(day).activities.contains(where: { $0.id == a.id }) {
+            note = "Added \(w.name) to \(day.long)."
+            AccessibilityNotification.Announcement(note ?? "").post()
+        }
     }
 }

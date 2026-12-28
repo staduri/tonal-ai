@@ -39,7 +39,7 @@ struct TodayView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
     }
 
-    enum Sheet: String, Identifiable { case settings, sources, connections, backups, recoveryKey, tonal, extras, measure, weigh, closeOut, build, weekDone; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, sources, connections, backups, recoveryKey, tonal, extras, day, measure, weigh, closeOut, build, weekDone; var id: String { rawValue } }
 
     private var today: DayRecord { store.day(store.today) }
 
@@ -66,17 +66,17 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    // The thing to do is the biggest text on the page.
                     NextUpCard(next: store.nextUp, day: today, open: { (sheetDay, opened) = (store.today, $0) }) { show($0) }.popIn()
                     notices
-                    if !today.meals.allSatisfy(\.items.isEmpty) || !today.activities.isEmpty { timeline.popIn(1) }
+                    timeline.popIn(1)
                     food.popIn(2)
                     if store.health.steps != nil || store.health.sleepHours != nil { healthFacts(store.health).popIn(3) }
                 }
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 32)
+                .padding(Space.edge)
             }
             .background(Color.canvas)
-            .navigationTitle(store.today.weekday.name)
+            .navigationTitle(store.today.weekday.name).navigationBarTitleDisplayMode(.inline)
             .refreshable { await store.refresh() }
             .task(id: router.request) { await showRequested() }
             .task(id: weekDone) { await celebrate() }
@@ -97,6 +97,7 @@ struct TodayView: View {
                 case .recoveryKey: RecoveryKeySheet()
                 case .tonal: SignInSheet(service: .tonal).onDisappear { Task { await store.refresh() } }
                 case .extras: ExtrasSheet(day: sheetDay)
+                case .day: EditDayView(day: sheetDay)
                 case .measure: MeasureSheet()
                 case .weigh: WeightSheet(day: sheetDay)
                 case .closeOut: CloseOutSheet(day: sheetDay)
@@ -125,16 +126,16 @@ struct TodayView: View {
 
     private func notice(_ title: String, _ detail: String, _ symbol: String, opens: Sheet) -> some View {
         Button { show(opens) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).foregroundStyle(Color.lavender)
-                VStack(alignment: .leading) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Text(detail).font(.footnote).foregroundStyle(Color.muted)
+            HStack(spacing: 8) {
+                Image(systemName: symbol).foregroundStyle(Color.muted)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.strong)
+                    Text(detail).font(.small).foregroundStyle(Color.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted)
+                Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted)
             }
-            .contentShape(.rect)
+            .frame(minHeight: Space.touch).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -153,34 +154,41 @@ struct TodayView: View {
     }
 
     private var timeline: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Today's plan")
-            Card {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SectionTitle("Today's plan")
+                Spacer()
+                Button(entries.isEmpty ? "Add" : "Edit") { show(.day) }.font(.strong).frame(minWidth: Space.touch, minHeight: Space.touch, alignment: .trailing)
+                    .accessibilityLabel(entries.isEmpty ? "Add to today's plan" : "Edit today's plan")
+            }
+            if entries.isEmpty { Text("Nothing planned today.").foregroundStyle(Color.muted) } else { Card {
                 VStack(spacing: 0) {
                     ForEach(entries) { e in
                         switch e.what {
                         case .meal(let m): mealRow(m, e.start)
                         case .activity(let a): ActivityRow(day: store.today, activity: a, start: e.start)
                         }
-                        if e.id != entries.last?.id { Divider().padding(.leading, 40) }
+                        if e.id != entries.last?.id { Divider() }
                     }
                 }
-            }
+            } }
         }
     }
 
     private func mealRow(_ m: Meal, _ start: Int) -> some View {
         Button { (sheetDay, opened) = (store.today, m.slot) } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 CheckMark(on: m.isComplete, skipped: m.skipped)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(m.title ?? m.slot.name)
-                    Text(mealDetail(m)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                    Text(mealDetail(m)).font(.small).foregroundStyle(Color.muted).lineLimit(1)
                 }
                 Spacer()
-                Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
+                Text(ReminderPlanner.clock(start)).font(.small).foregroundStyle(Color.muted)
+                // An activity's circle ticks it. A meal opens, and this says so.
+                Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
             }
-            .frame(minHeight: 54).contentShape(.rect)
+            .frame(minHeight: 56).contentShape(.rect)
         }
         .buttonStyle(PopButton())
         .matchedTransitionSource(id: m.slot, in: zoom)
@@ -195,18 +203,18 @@ struct TodayView: View {
     }
 
     private var food: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 SectionTitle("Food")
                 Spacer()
-                Button("Add extra", systemImage: "plus") { show(.extras) }.font(.subheadline.weight(.semibold))
+                Button("Add extra", systemImage: "plus") { show(.extras) }.font(.strong).frame(minHeight: Space.touch)
             }
             Card { MacroBars(eaten: today.eaten, target: store.profile.target) }
         }
     }
 
     private func healthFacts(_ h: HealthService.Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle("From Apple Health")
             Card {
                 HStack {
@@ -219,9 +227,9 @@ struct TodayView: View {
     }
 
     private func fact(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(value).font(.title3.weight(.semibold)).fontDesign(.rounded)
-            Text(label).font(.footnote).foregroundStyle(Color.muted)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.heading)
+            Text(label).font(.small).foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -243,18 +251,18 @@ struct ActivityRow: View {
     private func set(_ status: ActivityStatus) { store.edit(day) { $0.setStatus(status, activity: activity.id) } }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Button { if isSynced { share() } else { set(isDone ? .planned : .done) } } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     CheckMark(on: isDone, skipped: activity.status == .skipped)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(activity.title)
-                        Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                        Text(detail).font(.small).foregroundStyle(Color.muted)
                     }
                     Spacer()
-                    Text(ReminderPlanner.clock(start)).font(.footnote).foregroundStyle(Color.muted)
+                    Text(ReminderPlanner.clock(start)).font(.small).foregroundStyle(Color.muted)
                 }
-                .frame(minHeight: 54).contentShape(.rect)
+                .frame(minHeight: 56).contentShape(.rect)
             }
             .accessibilityHint(isSynced ? "Shares this activity" : isDone ? "Marks it as not done" : "Marks it as done")
             if isDone { ShareIcon(title: activity.title, action: share).transition(.scale.combined(with: .opacity)) }
@@ -266,6 +274,8 @@ struct ActivityRow: View {
             if isDone { Button("Share", systemImage: "square.and.arrow.up", action: share) }
             if isSynced {
                 Button("Didn't do this", systemImage: "xmark.circle") { set(.planned) }
+            } else if activity.status == .skipped {
+                Button("Not skipped", systemImage: "arrow.uturn.backward") { set(.planned) }
             } else {
                 Button("Skip", systemImage: "minus.circle") { set(.skipped) }
             }
@@ -292,16 +302,7 @@ struct ShareIcon: View {
     var action: () -> Void
     var body: some View {
         Button("Share \(title)", systemImage: "square.and.arrow.up", action: action)
-            .labelStyle(.iconOnly).font(.subheadline).foregroundStyle(Color.lavender).frame(width: 44, height: 44).contentShape(.rect)
-    }
-}
-
-/// `SoftButton` has the same colour as the next-up card, so it would disappear on it.
-private struct CardButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).padding(.horizontal, 16).frame(minHeight: 50).foregroundStyle(Color.lavender)
-            .background(Color.card.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
-            .modifier(Pressed(isPressed: configuration.isPressed))
+            .labelStyle(.iconOnly).foregroundStyle(Color.lavender).frame(width: Space.touch, height: Space.touch).contentShape(.rect)
     }
 }
 
@@ -311,6 +312,7 @@ struct NextUpCard: View {
     var day: DayRecord
     var open: (MealSlot) -> Void
     var present: (TodayView.Sheet) -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var checking = false
     @State private var step: CardStep?
     /// The card that has been on screen long enough to be meant. Nil until the first one is.
@@ -356,7 +358,7 @@ struct NextUpCard: View {
                 store.edit(s.day) { s.undo(in: &$0) }
                 step = nil
             }
-            .fontWeight(.semibold).foregroundStyle(Color.lavender).frame(minWidth: 48, minHeight: 48).contentShape(.rect)
+            .fontWeight(.semibold).foregroundStyle(Color.lavender).frame(minWidth: Space.touch, minHeight: Space.touch).contentShape(.rect)
             .accessibilityLabel("Undo, \(s.text)")
         }
         .padding(.horizontal, 16)
@@ -381,35 +383,36 @@ struct NextUpCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
                 Image(systemName: text.symbol)
                     .font(.title2)
                     .frame(width: 48, height: 48)
-                    .foregroundStyle(Color.lavender)
-                    .background(Color.card, in: .circle)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(isLater ? "Coming up" : "Next up").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lavender)
-                    Text(text.title).font(.title2.weight(.bold)).fontDesign(.rounded)
+                    .foregroundStyle(Color.ink)
+                    .background(Color.canvas, in: .circle)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(isLater ? "Coming up" : "Next up").font(.small.weight(.semibold)).foregroundStyle(Color.muted)
+                    Text(text.title).font(.hero)
                     if mealSlot == nil { Text(text.detail).foregroundStyle(Color.muted) }
+                }
+                if next == .allDone, !NextUpEngine.isEmpty(day), !textSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    Image("Buddy").resizable().scaledToFit().frame(height: 96).accessibilityHidden(true)
                 }
             }
             .accessibilityElement(children: .combine)
 
             if let slot = mealSlot, let meal = day.meal(slot) {
                 IngredientList(day: day.day, meal: meal)
-                    .padding(.horizontal, 14).padding(.vertical, 4)
-                    .background(Color.card, in: .rect(cornerRadius: 16))
             }
             if case .activity(let a, _) = next, a.kind == .strength, store.shortSleep {
                 Label("You slept under 6 hours. A lighter session is fine today.", systemImage: "bed.double.fill")
-                    .font(.footnote).foregroundStyle(Color.muted)
+                    .font(.small).foregroundStyle(Color.muted)
             }
             actions
         }
-        .padding(18)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [.lavenderSoft, .lavenderSoft.mix(with: .lavender, by: 0.14)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))
-        .lifted()
+        .background(Color.card, in: .rect(cornerRadius: 24))
     }
 
     private var isLater: Bool {
@@ -426,27 +429,27 @@ struct NextUpCard: View {
         case .meal(let slot):
             buttons("Ate all of it", skip: { log(slot) { $0.update(slot) { $0.skipped = true } } }) { log(slot) { $0.eatAll(slot) } }
         case .activity(let a, _):
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
-                    Button("Build this workout on Tonal") { present(.build) }.buttonStyle(CardButton()).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Build this workout on Tonal") { present(.build) }.buttonStyle(SoftButton()).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 buttons("Done", skip: { set(.skipped, a) }) { set(.done, a) }
             }
         case .planNextWeek: buttons("Plan next week") { Router.shared.open(kind: Reminder.Kind.planWeek.rawValue) }
         case .closeDay: buttons("Close out today") { present(.closeOut) }
         case .upcomingMeal(let slot, _):
-            Button("Already ate it") { open(slot) }.buttonStyle(CardButton())
+            Button("Already ate it") { open(slot) }.buttonStyle(SoftButton())
         case .upcomingActivity(let a, _):
-            HStack(spacing: 10) {
-                Button("Done early") { set(.done, a) }.buttonStyle(CardButton())
+            HStack(spacing: 8) {
+                Button("Done early") { set(.done, a) }.buttonStyle(SoftButton())
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
-                    Button("Build on Tonal") { present(.build) }.buttonStyle(CardButton())
+                    Button("Build on Tonal") { present(.build) }.buttonStyle(SoftButton())
                 }
             }
         case .emptyPlan:
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button("Add a meal") { Router.shared.tab = .meals }.buttonStyle(FilledButton())
-                Button("Add a workout") { Router.shared.tab = .week }.buttonStyle(CardButton())
+                Button("Add a workout") { present(.day) }.buttonStyle(SoftButton())
             }
         case .allDone: EmptyView()
         }
@@ -463,14 +466,14 @@ struct NextUpCard: View {
     }
 
     private func buttons(_ title: String, skip: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button(title, action: action).buttonStyle(FilledButton())
             Menu {
                 Button("Later today", systemImage: "clock") { store.pushBack(next) }
                 if let skip { Button("Skip it", systemImage: "minus.circle", action: skip) }
             } label: {
-                Image(systemName: "ellipsis").font(.headline).frame(width: 50, height: 50)
-                    .foregroundStyle(Color.lavender).background(Color.card, in: .rect(cornerRadius: 14))
+                Image(systemName: "ellipsis").font(.strong).frame(width: Space.touch, height: Space.touch)
+                    .foregroundStyle(Color.lavender).background(Color.lavenderSoft, in: .rect(cornerRadius: 12))
             }
             .accessibilityLabel("Later or skip")
         }
@@ -492,7 +495,7 @@ struct CloseOutSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 24) {
                     // Rows stay after they're ticked, so a slip can be put right here.
                     let open = record.meals.filter { slots.contains($0.slot) }
                     let undone = record.activities.filter { activities.contains($0.id) }
@@ -501,11 +504,11 @@ struct CloseOutSheet: View {
                     }
                     ForEach(open) { meal in
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack {
+                            HStack(spacing: 16) {
                                 SectionTitle(meal.title ?? meal.slot.name)
                                 Spacer()
-                                Button(meal.skipped ? "Not skipped" : "Skipped") { store.edit(day) { $0.update(meal.slot) { $0.skipped.toggle() } } }
-                                if !meal.isSettled { Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.fontWeight(.semibold) }
+                                Button(meal.skipped ? "Not skipped" : "Skipped") { store.edit(day) { $0.update(meal.slot) { $0.skipped.toggle() } } }.frame(minHeight: Space.touch)
+                                if !meal.isSettled { Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.fontWeight(.semibold).frame(minHeight: Space.touch) }
                             }
                             Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
                         }
@@ -517,9 +520,10 @@ struct CloseOutSheet: View {
                             }
                         }
                     }
+                    VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(day == store.today ? "How was today?" : "How was this day?")
                     Card {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 16) {
                             picks("Feeling", ["Rough", "Okay", "Good", "Great"], $feeling)
                             picks("Stress", ["Low", "Medium", "High"], $stress)
                             HStack {
@@ -528,6 +532,7 @@ struct CloseOutSheet: View {
                                 Stepper(water.map { "\($0.formatted()) L" } ?? "Not set", value: Binding(get: { water ?? 0 }, set: { water = $0 }), in: 0...6, step: 0.5).fixedSize()
                             }
                         }
+                    }
                     }
                 }
                 .padding(Space.edge)
@@ -555,7 +560,7 @@ struct CloseOutSheet: View {
     }
 
     private func picks(_ title: String, _ options: [String], _ value: Binding<String?>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
             Picker(title, selection: value) {
                 ForEach(options, id: \.self) { Text($0).tag(Optional($0)) }

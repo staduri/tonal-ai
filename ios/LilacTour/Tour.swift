@@ -119,6 +119,42 @@ final class Tour: TourCase {
     }
 }
 
+/// Flows that take more than one screen.
+final class Flows: TourCase {
+    func testAddingAFoodStaysForTheNextOne() {
+        open("add-food")
+        tapStarting("Banana")
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The amount should be ready to type")
+        shot("amount-page")
+        XCTAssert(app.buttons["Add"].firstMatch.isHittable, "Add should stay above the keyboard")
+        app.buttons["Add"].firstMatch.doubleTap()
+        XCTAssert(app.staticTexts["Banana added"].waitForExistence(timeout: 4), "Once, not twice")
+        shot("food-added")
+        XCTAssert(app.buttons["Done"].firstMatch.exists)
+        tapStarting("Oats")
+        XCTAssert(app.buttons["Add"].firstMatch.waitForExistence(timeout: 4))
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Banana and Oats added"].waitForExistence(timeout: 4))
+    }
+
+    func testShoppingTicksStay() {
+        launch()
+        tab("Week")
+        tap("Shopping list")
+        let row = app.buttons.matching(NSPredicate(format: "value == 'Needed' OR value == 'Have it'")).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 4))
+        let before = row.value as? String
+        row.tap()
+        let after = row.value as? String
+        XCTAssertNotEqual(before, after)
+        closeSheet()
+        tap("Shopping list")
+        XCTAssert(row.waitForExistence(timeout: 4))
+        XCTAssertEqual(row.value as? String, after, "The tick should still be there")
+        shot("shopping-ticked")
+    }
+}
+
 /// Taps that could lose something already logged.
 final class LoseNothing: TourCase {
     func testDoubleTapLogsOnlyTheMealAndUndoBringsItBack() {

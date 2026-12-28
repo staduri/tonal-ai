@@ -42,7 +42,7 @@ struct ShareCardView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 Section { preview }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let content {
                     let open = stats.filter { !$0.isPrivate }, personal = stats.filter(\.isPrivate)
@@ -66,7 +66,7 @@ struct ShareCardView: View {
             .scrollContentBackground(.hidden).background(Color.canvas)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
-                    if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                    if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
                     Button("Share this card", action: share).buttonStyle(FilledButton()).disabled(picture == nil || file != nil)
                 }
                 .padding(Space.edge).background(Color.canvas)
@@ -87,7 +87,7 @@ struct ShareCardView: View {
         Group {
             if let picture {
                 Image(decorative: picture, scale: 3).resizable().scaledToFit()
-                    .clipShape(.rect(cornerRadius: 20))
+                    .clipShape(.rect(cornerRadius: 24))
                     .accessibilityElement().accessibilityLabel(spoken).accessibilityAddTraits(.isImage)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(ShareCard.size, contentMode: .fit)
