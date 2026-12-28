@@ -141,7 +141,7 @@ struct ProgressTab: View {
                         .chartYScale(domain: span((scale + tape).map(\.value)))
                         .chartXAxis { monthAxis((scale + tape).map(\.day)) }
                         .frame(height: 150)
-                        if scale.count > 1, tape.count > 1 {
+                        if !scale.isEmpty, !tape.isEmpty {
                             Text("The scale and the tape formula measure differently. Compare each with itself.").font(.small).foregroundStyle(Color.muted)
                         }
                     }
@@ -150,21 +150,24 @@ struct ProgressTab: View {
         }
     }
 
-    /// Month names under a chart, spaced so none is cut short, even at the largest text sizes.
+    /// Dates under a chart, spaced so none is cut short, even at the largest text sizes.
     private func monthAxis(_ days: [DayKey]) -> some AxisContent {
-        let months = monthStride(days)
-        return AxisMarks(values: .stride(by: .month, count: months)) { _ in
+        let (unit, count) = axisStride(days)
+        return AxisMarks(values: .stride(by: unit, count: count)) { _ in
             AxisGridLine()
-            AxisValueLabel(format: months >= 12 ? .dateTime.year() : .dateTime.month(.abbreviated))
+            AxisValueLabel(format: unit == .weekOfYear ? .dateTime.month(.abbreviated).day() : count >= 12 ? .dateTime.year() : .dateTime.month(.abbreviated))
         }
     }
 
-    /// About three to five labels across whatever the chart shows. Big text gets half as many past three months; three short month names still fit.
-    private func monthStride(_ days: [DayKey]) -> Int {
-        guard let first = days.min(), let last = days.max() else { return 1 }
+    /// About three to five labels across whatever the chart shows: weeks under about six weeks, else months.
+    /// Big text gets half as many, except where three short labels still fit.
+    private func axisStride(_ days: [DayKey]) -> (Calendar.Component, Int) {
+        guard let first = days.min(), let last = days.max() else { return (.month, 1) }
         let span = first.date().distance(to: last.date()) / 86_400
+        let big = textSize.isAccessibilitySize
+        if span < 45 { return (.weekOfYear, big ? 2 : 1) }
         let months = span <= 125 ? 1 : span <= 400 ? 3 : span <= 800 ? 6 : 12
-        return textSize.isAccessibilitySize && months > 1 ? months * 2 : months
+        return (.month, big && months > 1 ? months * 2 : months)
     }
 
     private var summary: WeekSummary { WeeklyCheck.summary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }

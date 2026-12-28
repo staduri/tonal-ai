@@ -131,7 +131,9 @@ struct LoadingRow: View {
             Button("Try again", action: retry)
         } else {
             // Rows shaped like the ones on their way, so the list doesn't jump when they arrive.
-            ForEach(0..<3, id: \.self) { _ in TonalRow(title: "Tonal workout name", detail: "Today, 30 min").skeleton("Loading from Tonal") }
+            ForEach(0..<3, id: \.self) { i in
+                TonalRow(title: "Tonal workout name", detail: "Today, 30 min").skeleton("Loading from Tonal").accessibilityHidden(i > 0)
+            }
         }
     }
 }

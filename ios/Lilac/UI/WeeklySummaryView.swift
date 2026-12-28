@@ -274,7 +274,7 @@ struct SummaryPlaceholder: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(whole ? "Activity" : "Weight and trends")
+                if whole { SectionTitle("Activity") }
                 Card {
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(0..<(whole ? 4 : 2), id: \.self) { _ in
