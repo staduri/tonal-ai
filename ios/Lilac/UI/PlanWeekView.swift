@@ -271,7 +271,7 @@ private struct PlanWaiting: View {
         VStack(spacing: 16) {
             ProgressView()
             Text(text).foregroundStyle(Color.muted)
-            if let skip { Button("Don't wait for DeepSeek", action: skip).font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+            if let skip { Button("Don't wait for DeepSeek", action: skip).font(.strong).frame(minHeight: Space.touch) }
         }
         .padding(Space.edge)
     }
@@ -296,7 +296,7 @@ private struct PlanQuestions: View {
                     })) { Label(kind.name, systemImage: kind.symbol) }
                 }
             } header: { Text("What should I include?") } footer: {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     if plan.fromHistory { Text("Switched on from what you've done in the last 4 weeks.") }
                 }
             }
@@ -334,34 +334,34 @@ private struct PlanDraft: View {
     var body: some View {
         let days = plan.draft?.days ?? [], changed = !(plan.draft?.changes.isEmpty ?? true)
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
                     if let first = days.first, let last = days.last { SectionTitle(first.id == last.id ? first.id.long : "\(first.id.brief) to \(last.id.brief)") }
-                    Text(changed ? "A draft. Nothing is saved until you use it." : "There is nothing to add. These days are already planned.").font(.footnote).foregroundStyle(Color.muted)
-                    ForEach([plan.note, plan.mealProblem].compactMap { $0 }, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color.muted) }
+                    Text(changed ? "A draft. Nothing is saved until you use it." : "There is nothing to add. These days are already planned.").font(.small).foregroundStyle(Color.muted)
+                    ForEach([plan.note, plan.mealProblem].compactMap { $0 }, id: \.self) { Text($0).font(.small).foregroundStyle(Color.muted) }
                 }
                 ForEach(Array(days.enumerated()), id: \.element.id) { i, d in PlanDayCard(plan: plan, day: d) { creating = d.id }.popIn(i) }
                 if plan.canReplaceMore {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Button("Replace unlogged days", systemImage: "arrow.triangle.2.circlepath") { Task { await plan.makeDraft(.replace) } }.buttonStyle(SoftButton())
-                        Text("Plans over your usual week and earlier plans too. Anything you logged or made yourself stays.").font(.footnote).foregroundStyle(Color.muted)
+                        Text("Plans over your usual week and earlier plans too. Anything you logged or made yourself stays.").font(.small).foregroundStyle(Color.muted)
                     }
                 } else if plan.mode == .replace {
-                    Button("Only fill the gaps") { Task { await plan.makeDraft(.fill) } }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    Button("Only fill the gaps") { Task { await plan.makeDraft(.fill) } }.font(.strong).frame(minHeight: Space.touch)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Toggle("Make this my usual", isOn: $plan.makeUsual)
-                    Text("These activities then fill in every week. Meals stay as they are in your usual week.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("These activities then fill in every week. Meals stay as they are in your usual week.").font(.small).foregroundStyle(Color.muted)
                 }
                 if days.contains(where: { !$0.drafted.isEmpty }) {
-                    Text("Lilac can't check for allergens. Read the label.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("Lilac can't check for allergens. Read the label.").font(.small).foregroundStyle(Color.muted)
                 }
             }
             .padding(Space.edge)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
-                if let problem = plan.problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                if let problem = plan.problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
                 Button("Use this week") { plan.accept() }.buttonStyle(FilledButton()).disabled(!plan.busy.isEmpty || !changed && !plan.makeUsual)
             }
             .padding(Space.edge).background(Color.canvas)
@@ -380,21 +380,21 @@ private struct PlanDayCard: View {
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(day.id.long).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(day.id.long).font(.strong).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if plan.busy.contains(day.id) { ProgressView().accessibilityLabel("Choosing other meals") } else { PlanDayMenu(plan: plan, day: day) }
                 }
                 if day.now.activities.isEmpty { Text("Rest day").foregroundStyle(Color.muted) }
                 ForEach(day.now.activities) { a in PlanActivityRow(activity: a, create: a.kind == .strength && a.status == .planned && a.workout == nil && day.linked.isEmpty ? create : nil) }
                 // The creator works on the saved day, which doesn't have the swap yet.
-                if !day.linked.isEmpty { Text("Swapped. Use this week first, then create workouts from Week.").font(.footnote).foregroundStyle(Color.muted) }
+                if !day.linked.isEmpty { Text("Swapped. Use this week first, then create workouts from Week.").font(.small).foregroundStyle(Color.muted) }
                 if !day.now.meals.allSatisfy(\.items.isEmpty) {
                     Divider()
                     ForEach(day.now.meals.filter { !$0.items.isEmpty }) { PlanMealRow(meal: $0) }
                 }
-                if let summary { Text(summary).font(.footnote).foregroundStyle(Color.muted) }
+                if let summary { Text(summary).font(.small).foregroundStyle(Color.muted) }
             }
         }
     }
@@ -413,12 +413,12 @@ private struct PlanActivityRow: View {
     var create: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: activity.status == .done ? "checkmark.circle.fill" : activity.kind.symbol).font(.footnote).foregroundStyle(Color.lavender).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(activity.title)  \(Text("\(activity.minutes)\u{00A0}min").font(.footnote).foregroundStyle(Color.muted))")
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: activity.status == .done ? "checkmark.circle.fill" : activity.kind.symbol).font(.small).foregroundStyle(Color.lavender).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(activity.title)  \(Text("\(activity.minutes)\u{00A0}min").font(.small).foregroundStyle(Color.muted))")
                     .accessibilityLabel("\(activity.title), \(activity.minutes) minutes\(activity.status == .done ? ", done" : "")")
-                if let create { Button("Create a workout for this", action: create).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).frame(minHeight: 44) }
+                if let create { Button("Create a workout for this", action: create).font(.strong).multilineTextAlignment(.leading).frame(minHeight: Space.touch) }
             }
         }
     }
@@ -427,9 +427,9 @@ private struct PlanActivityRow: View {
 private struct PlanMealRow: View {
     var meal: Meal
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("\(meal.title ?? meal.slot.name)  \(Text(kcal(meal.planned.kcal)).font(.footnote).foregroundStyle(Color.muted))")
-            Text(meal.items.map { "\($0.name) \(amount($0.quantity, $0.unit))" }.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(meal.title ?? meal.slot.name)  \(Text(kcal(meal.planned.kcal)).font(.small).foregroundStyle(Color.muted))")
+            Text(meal.items.map { "\($0.name) \(amount($0.quantity, $0.unit))" }.joined(separator: ", ")).font(.small).foregroundStyle(Color.muted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -461,7 +461,7 @@ private struct PlanDayMenu: View {
                     }
                 }
                 ForEach(mine) { a in Button("Remove \(a.title)", systemImage: "trash", role: .destructive) { plan.remove(a.id, on: day.id) } }
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect) }
+            } label: { Image(systemName: "ellipsis").frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                 .accessibilityLabel("Change \(day.id.long)")
         }
     }

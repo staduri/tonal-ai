@@ -29,36 +29,37 @@ struct WeekView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     HStack {
-                        Button { start = start.adding(-7) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Previous week")
+                        Button { start = start.adding(-7) } label: { Image(systemName: "chevron.left").frame(width: Space.touch, height: Space.touch) }.accessibilityLabel("Previous week")
                         Spacer()
-                        VStack(spacing: 2) {
-                            Text("\(start.brief) to \(start.adding(6).brief)").font(.headline)
-                            Text(reviewed ? "Planned" : isPast ? "Past week" : isEmpty ? "Nothing planned yet" : "Your usual week, not checked yet").font(.footnote).foregroundStyle(Color.muted)
+                        VStack(spacing: 0) {
+                            Text("\(start.brief) to \(start.adding(6).brief)").font(.hero).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(reviewed ? "Planned" : isPast ? "Past week" : isEmpty ? "Nothing planned yet" : "Your usual week, not checked yet").font(.small).foregroundStyle(Color.muted)
                         }
                         .multilineTextAlignment(.center)
                         Spacer()
-                        Button { start = start.adding(7) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Next week")
+                        Button { start = start.adding(7) } label: { Image(systemName: "chevron.right").frame(width: Space.touch, height: Space.touch) }.accessibilityLabel("Next week")
                             .disabled(start > store.today.weekStart)
                     }
                     Card {
                         VStack(spacing: 0) {
                             ForEach(records) { d in
                                 Button { editing = d.day } label: { row(d) }.buttonStyle(PopButton())
-                                if d.day != records.last?.day { Divider() }
+                                if d.day != records.last?.day { Divider().opacity(d.day == store.today || d.day.adding(1) == store.today ? 0 : 1) }
                             }
                         }
                     }
                     if !isPast { footer }
                     if ShareStats.hasWeek(records, today: store.today) {
-                        Button("Share your week", systemImage: "square.and.arrow.up") { sharing = .week(start) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                        Button("Share your week", systemImage: "square.and.arrow.up") { sharing = .week(start) }.font(.strong).frame(minHeight: Space.touch)
                     }
                 }
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 32)
+                .padding(Space.edge)
+                .glow()
             }
             .background(Color.canvas)
+            .navigationBarTitleDisplayMode(.inline)
             .navigationTitle(start == store.today.weekStart ? "This week" : start == store.today.weekStart.adding(7) ? "Next week" : "Week")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink { UsualsView() } label: { Label("Your usuals", systemImage: "repeat") } } }
             .toolbar {
@@ -86,7 +87,7 @@ struct WeekView: View {
     @ViewBuilder private var footer: some View {
         if isEmpty {
             planButton.buttonStyle(FilledButton())
-            Text("Lilac drafts sessions, walks and meals for you to check. Or tap a day to add things yourself.").font(.footnote).foregroundStyle(Color.muted)
+            Text("Lilac drafts sessions, walks and meals for you to check. Or tap a day to add things yourself.").font(.small).foregroundStyle(Color.muted)
         } else if !reviewed {
             Button("Looks good") {
                 store.confirmWeek(start)
@@ -94,12 +95,12 @@ struct WeekView: View {
             }
             .buttonStyle(FilledButton())
             planButton.buttonStyle(SoftButton())
-            Text("Tap a day to change its workouts or meals.").font(.footnote).foregroundStyle(Color.muted)
+            Text("Tap a day to change its workouts or meals.").font(.small).foregroundStyle(Color.muted)
         } else {
             if unbuilt > 0, TonalService.shared.isConnected {
                 Button("Review and send \(unbuilt) workout\(unbuilt == 1 ? "" : "s")") { building = true }.buttonStyle(SoftButton())
             }
-            planButton.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+            planButton.font(.strong).frame(minHeight: Space.touch)
         }
     }
 
@@ -127,38 +128,40 @@ struct WeekView: View {
 
     private func row(_ d: DayRecord) -> some View {
         // Next to the date, very large text would have to break inside words.
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
-        return HStack(spacing: 14) {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+        return HStack(spacing: 16) {
             layout {
                 VStack(spacing: 0) {
-                    Text(d.day.weekday.short).font(.footnote).lineLimit(1).foregroundStyle(d.day == store.today ? Color.lavender : Color.muted)
-                    Text("\(d.day.day)").font(.title3.weight(.semibold)).fontDesign(.rounded).foregroundStyle(d.day == store.today ? Color.lavender : Color.ink)
+                    Text(d.day.weekday.short).font(.small).lineLimit(1).foregroundStyle(d.day == store.today ? Color.lavender : Color.muted)
+                    Text("\(d.day.day)").font(.heading).foregroundStyle(d.day == store.today ? Color.lavender : Color.ink)
                 }
                 .fixedSize().frame(width: textSize.isAccessibilitySize ? nil : dayWidth)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 8) {
                     if d.activities.isEmpty { Text(isEmpty ? "Nothing planned" : "Rest day").foregroundStyle(Color.muted) }
                     ForEach(d.activities) { a in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.footnote).frame(width: dayWidth / 2).foregroundStyle(Color.lavender)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.small).frame(width: dayWidth / 2).foregroundStyle(Color.lavender)
                             planned(a)
-                            if a.workout?.tonalID != nil { Image(systemName: "checkmark.icloud").font(.caption).foregroundStyle(Color.muted).accessibilityLabel("On Tonal") }
+                            if a.workout?.tonalID != nil { Image(systemName: "checkmark.icloud").font(.small).foregroundStyle(Color.muted).accessibilityLabel("On Tonal") }
                         }
                     }
                     let named = changedMeals(d)
-                    if !named.isEmpty { Text(named.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted).lineLimit(1) }
+                    if !named.isEmpty { Text(named.joined(separator: ", ")).font(.small).foregroundStyle(Color.muted).lineLimit(1) }
                 }
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted)
+            Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
+        // Today reaches a little past the text, so it reads as the row to look at.
+        .background { if d.day == store.today { RoundedRectangle(cornerRadius: 16).fill(Color.lavenderSoft).padding(.horizontal, -8) } }
         .contentShape(.rect)
     }
 
     /// The minutes follow the name like words in a sentence, so a long name wraps instead of being squeezed beside them.
     @ViewBuilder private func planned(_ a: PlannedActivity) -> some View {
         let name = Text(a.title).strikethrough(a.status == .skipped)
-        let minutes = Text("\(a.minutes)\u{00A0}min").font(.footnote).foregroundStyle(Color.muted)
+        let minutes = Text("\(a.minutes)\u{00A0}min").font(.small).foregroundStyle(Color.muted)
         if textSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 0) { name; minutes }
         } else {
@@ -316,7 +319,7 @@ private struct ActivityEditor: View {
 
     var body: some View {
         Section {
-            if isUnsettled { Text("Tonal never confirmed this workout. Send it again before changing it.").font(.footnote).foregroundStyle(Color.muted) }
+            if isUnsettled { Text("Tonal never confirmed this workout. Send it again before changing it.").font(.small).foregroundStyle(Color.muted) }
             if activity.kind == .strength {
                 if isHandMade {
                     LabeledContent("Workout", value: activity.title)
@@ -396,11 +399,21 @@ private struct ActivityEditor: View {
     }
 }
 
-/// Everything the rest of the week's meals need. Ticks are only for this shop and aren't stored.
+/// Everything the rest of the week's meals need. Ticks stay on this phone until that week ends.
 struct ShoppingListView: View {
     @Environment(\.dismiss) private var dismiss
     var days: [DayRecord]
-    @State private var have: Set<String> = []
+    @State private var have: Set<String>
+
+    /// The week comes first, so another week's ticks are never shown.
+    private static let key = "shopping.have"
+    private var week: String { days.first?.day.weekStart.description ?? "" }
+
+    init(days: [DayRecord]) {
+        self.days = days
+        let kept = UserDefaults.standard.stringArray(forKey: Self.key) ?? []
+        _have = State(initialValue: kept.first == days.first?.day.weekStart.description ? Set(kept.dropFirst()) : [])
+    }
 
     private var items: [ShoppingItem] { ShoppingItem.list(for: days) }
     private var needed: [ShoppingItem] { items.filter { !have.contains($0.id) } }
@@ -412,7 +425,7 @@ struct ShoppingListView: View {
                 Section {
                     ForEach(items) { i in
                         Button { if have.remove(i.id) == nil { have.insert(i.id) } } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 8) {
                                 CheckMark(on: have.contains(i.id))
                                 Text(i.name).strikethrough(have.contains(i.id))
                                 Spacer()
@@ -426,6 +439,7 @@ struct ShoppingListView: View {
                 } footer: { if !items.isEmpty { Text("For one person, \(days.first?.day.brief ?? "") to \(days.last?.day.brief ?? ""). Tick what you already have, then share the rest.") } }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
+            .onChange(of: have) { UserDefaults.standard.set([week] + have.sorted(), forKey: Self.key) }
             .navigationTitle("Shopping list").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
