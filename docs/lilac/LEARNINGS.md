@@ -21,6 +21,9 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 
 
 - When a card is replaced by another with its button in the same place, ignore taps for a moment and offer Undo.
+- The same goes for a pushed page: "Use this amount" sat where "Add and fit" appears after it closes. Only GitHub's slower simulator caught the double tap, so treat a green local tour as half the answer.
+- A tour that scrolls before tapping a 10-second Undo fails on a slow simulator. Tap time-limited things first.
+- Anything Lilac changes in one tap (fitting amounts, planning meals) gets Undo for 10 seconds, and Undo does nothing once those meals changed again.
 
 ## Data
 - Days before the first saved day are not missed days. Summaries use saved days only.
@@ -65,6 +68,7 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - After changing stored data from inside a form (restore, undo), refresh the form's own copy or it saves the old values back.
 - When a build value turns a feature on, look at that feature in the running app. The Google button was missing because the id came without its ending, and every test passed.
 - Put a small made-up `tonal-movements.json` in the simulator's caches folder to test workout screens without an account.
+- With the Mac's keyboard attached the simulator shows no on-screen keyboard. A tour test should accept a focused field as well.
 - Fill rows from the bottom up in the simulator: rows above don't move when hints disappear.
 
 
@@ -110,6 +114,9 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - A muscle named with "sore" or "hurts" is one to avoid. Plain keyword matching trained it instead.
 - Meals that only hit the numbers look silly. Never two of the same food in a meal, and cap dense ones.
 - Save the placed session's id before sending, or a retry adds a second one.
+- A planner that may swap foods is the wrong tool for "fit my meal". Reuse only its amount tuning, and widen each food's limits to the amount it starts at, or a big plate is cut down before tuning starts.
+- The planner barely minds moving amounts it chose itself. On the person's own meal that cut potatoes from 300 g to 80 g and still missed. Move each food only the way the meal needs, within half and double, never cut a vegetable, and leave a meal that can't fit as it is.
+- Fit amounts to a slot's fixed share, not to what is left today, or the same breakfast gets different amounts every day.
 - Test allergy words as people type them: "tree nuts", "nut allergy", "allergic to nuts". An unknown extra word must never switch the filter off.
 
 

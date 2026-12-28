@@ -31,7 +31,7 @@ public enum HomeFoodList {
         return hidden + [built.name]
     }
 
-    static func key(_ name: String) -> String {
+    public static func key(_ name: String) -> String {
         name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

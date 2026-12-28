@@ -80,7 +80,17 @@ struct DemoScreen: View {
         case "share": ShareCardView(subject: .week(today.weekStart.adding(-7)))
         case "plan": PlanWeekView(week: today.weekStart.adding(7))
         case "usuals": NavigationStack { UsualsView() }
-        case "add-food": AddFoodSheet(title: "Add to lunch") { _ in }
+        case "add-food": AddFoodSheet(title: "Add to lunch", slot: .lunch, day: today) { _, _ in }
+        case "meal-fit":
+            // Tomorrow's lunch with a heavy hand on the pasta, so it is over its share.
+            MealSheet(day: today.adding(1), slot: .lunch).task {
+                store.edit(today.adding(1)) { $0.update(.lunch) { if !$0.items.isEmpty, $0.items[0].quantity == 90 { $0.items[0].setQuantity(150) } } }
+            }
+        case "meals-empty":
+            // Today's later meals emptied, as on a new install that only plans meals.
+            MealsView().task {
+                store.edit(today) { d in for s in [MealSlot.lunch, .snack, .dinner] { d.update(s) { $0.items = [] } } }
+            }
         case "food-form": NavigationStack { FoodForm(draft: FoodDraft(name: "Greek yogurt", quantity: 100, kcal: 59, protein: 10, carbs: 4, fat: 0.4)) { _ in } }
         case "amount": AmountSheet(item: store.day(today).meals[1].items[0], plan: { _ in }) { _ in }
         case "weight": WeightSheet(day: today)

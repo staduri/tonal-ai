@@ -33,7 +33,7 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-24 | "Eat early" logged a whole meal in one tap | Now "Already ate it", which opens the meal | lilac-pm |
 | 2026-12-24 | Rows with nothing planned on Progress | Hidden; "0 of 0" reads like a failure | lilac-pm |
 | 2026-12-24 | What opens after setup? | The planner, for this week if 3 days are left, otherwise the next | lilac-pm |
-| 2026-12-24 | Does the planner touch days already planned? | No, unless "Replace unlogged days" is tapped; logged or hand-made things always stay | lilac-pm |
+| 2026-12-24 | Does the planner touch days already planned? | No, unless "Replace unlogged days" is tapped; logged or hand-made things always stay. Usual meals stay too, from 2026-12-28 | lilac-pm |
 | 2026-12-24 | Who gets a calorie deficit? | Nobody until the year they turn 19 | builder |
 | 2026-12-24 | What is kept from Apple Health at setup? | Height, birth year and sex, once confirmed. Weight and activity readings never | builder |
 | 2026-12-24 | When do weekly backups run? | On leaving the app when due; a late or failed one retries on opening | builder |
@@ -57,3 +57,8 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-28 | What leads the weekly summary? | The first good thing, otherwise the first thing worth a look. Never a grade | lilac-pm |
 | 2026-12-28 | Skeletons or spinners while loading? | A greyed-out copy of the page's own cards only where a whole page waits (Trends, weekly summary, Tonal lists, the three workout options). Busy buttons and rows keep a spinner | lilac-pm |
 | 2026-12-28 | How is "today" marked in Week and the History calendar? | Bold ink number on a neutral fill. Lavender stays for taps, ticks and what was selected | lilac-pm |
+| 2026-12-28 | What does "Fit amounts" change? | Only amounts. The person's foods stay; nothing is added, removed or swapped | lilac-pm |
+| 2026-12-28 | What does a meal fit to? | The slot's fixed share of the day's target (breakfast 25%, lunch 30%, snack 10%, dinner 35%), not what is left today, so the same meal gets the same amounts every day and can be made a usual | lilac-pm |
+| 2026-12-28 | May the planner replace usual meals? | No. Their amounts are the owner's deliberate choice, so "Replace unlogged days" plans only the other slots. This updates the 2026-12-24 rows on automatic plans | lilac-pm |
+| 2026-12-28 | "Plan the empty meals" on the Meals tab? | In, though lilac-pm cut it: the owner asked for meals to be generated. It fills only empty slots from the person's foods and can be undone | main session |
+| 2026-12-28 | How far may "Fit amounts" move a food? | Within half and double, only the way the meal needs (over on calories, only a protein food grows, and only while protein is short), never cutting a vegetable. A meal that can't fit within that keeps its amounts and says "Closest" | lilac-pm, lilac-engineer |
