@@ -139,3 +139,5 @@ One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-af
 - A filled "Skip" on an empty setup step was the loudest thing on screen. Skipping is a soft button; the fill is for going on with an answer.
 - A sheet's main action as a grey form row ("Connect") read as a setting. Put the sheet's one filled button at the bottom, as the weight sheet does.
 - A finding with no change drew a full chart and two identical numbers. Show it as one row that opens the chart.
+- A sheet with a blank title still keeps its navigation bar row, so "Done" sat alone above the content. Make the content's name the title and let Done share that row.
+- A whole page with a spinner while loading reads as stuck. Draw the real cards or rows with `.redacted(reason: .placeholder)` and a gentle pulse (`.skeleton("label")`), still under Reduce Motion.
