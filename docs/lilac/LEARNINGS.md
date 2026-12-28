@@ -21,6 +21,8 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 
 
 - When a card is replaced by another with its button in the same place, ignore taps for a moment and offer Undo.
+- The same goes for a pushed page: "Use this amount" sat where "Add and fit" appears after it closes. Only GitHub's slower simulator caught the double tap, so treat a green local tour as half the answer.
+- A tour that scrolls before tapping a 10-second Undo fails on a slow simulator. Tap time-limited things first.
 - Anything Lilac changes in one tap (fitting amounts, planning meals) gets Undo for 10 seconds, and Undo does nothing once those meals changed again.
 
 ## Data

@@ -134,6 +134,8 @@ struct AddFoodSheet: View {
     @State private var path: [FoodStep] = []
     @State private var picks: [Pick] = []
     @State private var isAdded = false
+    /// False for a moment after the amount page closes: its button sat where "Add" now is, so a double tap would add the meal.
+    @State private var steady = true
 
     struct Pick: Equatable { var food: Food; var amount: Double }
 
@@ -161,6 +163,8 @@ struct AddFoodSheet: View {
                 // A new food, or a new amount for a ticked one.
                 if let i = picks.firstIndex(where: { $0.food.id == f.id }) { picks[i].amount = quantity } else { picks.append(Pick(food: f, amount: quantity)) }
                 (search, path) = ("", [])
+                steady = false
+                Task { try? await Task.sleep(for: .milliseconds(700)); steady = true }
                 AccessibilityNotification.Announcement("\(f.name), \(amount(quantity, f.unit))").post()
             }
         }
@@ -174,6 +178,7 @@ struct AddFoodSheet: View {
         }
         .padding(Space.edge)
         .background(Color.canvas)
+        .allowsHitTesting(steady)
     }
 
     private func toggle(_ f: Food) {

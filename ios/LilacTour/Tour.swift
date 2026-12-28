@@ -170,7 +170,7 @@ final class Flows: TourCase {
         tap("Plan the empty meals", wait: 6)
         XCTAssert(app.staticTexts["Meals planned"].waitForExistence(timeout: 3))
         shot("meals-planned")
-        app.swipeUp(); shot("meals-planned-2"); app.swipeDown()
+        // Undo lasts 10 seconds, and a slow simulator can spend that on scrolling, so undo first.
         tap("Undo, Meals planned")
         XCTAssert(app.buttons["Plan the empty meals"].waitForExistence(timeout: 3), "Undo should empty them again")
     }
