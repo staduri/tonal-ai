@@ -106,8 +106,20 @@ targets:
       path: LilacWidget/LilacWidget.entitlements
       properties:
         com.apple.security.application-groups: [group.com.nuvenapp.lilac]
+  # Taps through the app with made-up data and saves a picture of each screen. Not part of the app.
+  LilacTour:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [LilacTour]
+    dependencies:
+      - target: Lilac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nuvenapp.lilac.tour
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Lilac:
     build: { targets: { Lilac: all } }
     run: { config: Debug }
+    test: { config: Debug, targets: [LilacTour] }
     archive: { config: Release }
