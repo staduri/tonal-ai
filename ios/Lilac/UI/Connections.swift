@@ -25,16 +25,32 @@ struct SignInSheet: View {
                 } else {
                     if service == .nuven, GoogleSignIn.isAvailable { googleSection }
                     passwordSection
-                    Button { connect() } label: { BusyLabel(text: busy ? "Connecting" : "Connect", busy: busy) }
-                        .disabled(email.isEmpty || password.isEmpty || busy)
                 }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
+            .safeAreaInset(edge: .bottom) {
+                if google == nil { connectButton.padding(Space.edge).background(Color.canvas) }
+            }
             .navigationTitle("Connect \(service.rawValue)").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { googleTask?.cancel(); dismiss() } } }
         }
         .interactiveDismissDisabled(busy)
     }
+
+    /// The sheet's one filled button, at the bottom like the weight sheet's Save. With Google offered, Google is the filled one.
+    @ViewBuilder private var connectButton: some View {
+        let button = Button { connect() } label: {
+            HStack(spacing: 8) {
+                if busy { ProgressView().tint(googleOffered ? Color.lavender : Color.onLavender) }
+                Text(busy ? "Connecting" : "Connect")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .disabled(email.isEmpty || password.isEmpty || busy)
+        if googleOffered { button.buttonStyle(SoftButton()) } else { button.buttonStyle(FilledButton()) }
+    }
+
+    private var googleOffered: Bool { service == .nuven && GoogleSignIn.isAvailable }
 
     private var googleSection: some View {
         Section {
