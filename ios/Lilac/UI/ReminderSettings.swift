@@ -101,11 +101,11 @@ struct SourceReminderSection: View {
         Section {
             ForEach(DataSource.allCases) { source in
                 Toggle(isOn: $options[source].on) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(name(source))
-                        Text(last(source)).font(.footnote).foregroundStyle(Color.muted)
+                        Text(last(source)).font(.small).foregroundStyle(Color.muted)
                         if source == .tonal, store.sources.tonalSignedOutOn == nil, let problem = store.sources.tonalProblem {
-                            Text("Last sync failed. \(problem)").font(.footnote).foregroundStyle(Color.rose)
+                            Text("Last sync failed. \(problem)").font(.small).foregroundStyle(Color.rose)
                         }
                     }
                 }
@@ -159,9 +159,9 @@ struct TonalSignedOutRows: View {
     var body: some View {
         if store.sources.tonalSignedOutOn != nil {
             Button(action: signIn) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text("Tonal needs you to sign in again").fontWeight(.semibold).foregroundStyle(Color.lavender)
-                    Text("Lilac can't see your sessions until you do.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("Lilac can't see your sessions until you do.").font(.small).foregroundStyle(Color.muted)
                 }
             }
             Button("Stop using Tonal") { Task { await TonalService.shared.disconnect(); store.connectionsChanged() } }.foregroundStyle(Color.lavender)
@@ -178,18 +178,18 @@ struct RemindersOffNotice: View {
         if !hidden, let state = store.sources.notifications, state != .allowed {
             HStack(spacing: 0) {
                 Button { Task { await Notifier.shared.turnOn() } } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 8) {
                         Image(systemName: "bell.slash").foregroundStyle(Color.lavender)
                         VStack(alignment: .leading) {
-                            Text("Reminders are off").font(.subheadline.weight(.semibold))
+                            Text("Reminders are off").font(.strong)
                             Text(state == .denied ? "Turn on notifications in iPhone Settings to get them." : "Turn on notifications to get them.")
-                                .font(.footnote).foregroundStyle(Color.muted)
+                                .font(.small).foregroundStyle(Color.muted)
                         }
                         Spacer()
                     }
                     .contentShape(.rect)
                 }
-                Button { hidden = true } label: { Image(systemName: "xmark").font(.footnote).foregroundStyle(Color.muted).frame(width: 44, height: 44).contentShape(.rect) }
+                Button { hidden = true } label: { Image(systemName: "xmark").font(.small).foregroundStyle(Color.muted).frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                     .accessibilityLabel("Hide this notice")
             }
             .buttonStyle(.plain)

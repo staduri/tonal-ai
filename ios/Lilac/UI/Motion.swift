@@ -90,17 +90,18 @@ struct WeekDoneView: View {
     @State private var falling = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Spacer()
             Image("Buddy").resizable().scaledToFit().frame(height: 220).accessibilityHidden(true).popIn()
-            Text("That's the week done").font(.title.weight(.bold)).fontDesign(.rounded).multilineTextAlignment(.center).popIn(1)
+            Text("That's the week done").font(.hero).multilineTextAlignment(.center).popIn(1)
             Text("\(sessions) activities done, nothing left on the plan.").foregroundStyle(Color.muted).multilineTextAlignment(.center).popIn(2)
             Spacer()
             Button("Nice") { dismiss() }.buttonStyle(FilledButton())
         }
-        .padding(24)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if !still { confetti } }
+        .background(alignment: .top) { SkyScene(sky: .evening).frame(height: 360).ignoresSafeArea() }
         .background(Color.canvas)
         .sensoryFeedback(.success, trigger: falling)
         .onAppear { falling = true }

@@ -69,7 +69,7 @@ struct TargetsView: View {
                 LabeledContent("Weight") {
                     VStack(alignment: .trailing) {
                         Text("\(last.point.value.formatted(.number.precision(.fractionLength(0...1)))) kg").foregroundStyle(Color.ink)
-                        Text(last.fromHealth ? "From Apple Health, \(last.point.day.brief)" : "Entered \(last.point.day.brief)").font(.footnote).foregroundStyle(Color.muted)
+                        Text(last.fromHealth ? "From Apple Health, \(last.point.day.brief)" : "Entered \(last.point.day.brief)").font(.small).foregroundStyle(Color.muted)
                     }
                 }
             } else {
@@ -209,7 +209,7 @@ private struct BirthYearFromHealth: View {
                 }
             }
             .disabled(busy)
-            if let message { Text(message).font(.footnote).foregroundStyle(Color.muted) }
+            if let message { Text(message).font(.small).foregroundStyle(Color.muted) }
         }
     }
 }
@@ -252,9 +252,9 @@ struct DailyTargetRows: View {
             row("Calories", "kcal", $numbers.kcal, why: suggestion.flatMap { $0.numbers.kcal == numbers.kcal ? $0.energy.why : nil })
             row("Protein", "g", $numbers.protein, why: suggestion.flatMap { $0.numbers.protein == numbers.protein ? proteinWhy($0) : nil })
             row("Fat", "g", $numbers.fat, why: suggestion.flatMap { $0.numbers.fat == numbers.fat ? "About 30% of your calories, or a little more or less to leave room for the rest." : nil })
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 LabeledContent("Carbs", value: numbers.carbs.map { "\(Int($0).formatted()) g" } ?? "–")
-                Text("Whatever calories are left. This changes as you change the others.").font(.footnote).foregroundStyle(Color.muted)
+                Text("Whatever calories are left. This changes as you change the others.").font(.small).foregroundStyle(Color.muted)
             }
             .accessibilityElement(children: .combine)
         } header: { Text("Each day") } footer: { warnings }
@@ -267,9 +267,9 @@ struct DailyTargetRows: View {
     }
 
     private func row(_ title: String, _ unit: String, _ value: Binding<Double?>, why: String?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             OptionalNumber(title: title, unit: unit, value: value)
-            if let why { Text(why).font(.footnote).foregroundStyle(Color.muted) }
+            if let why { Text(why).font(.small).foregroundStyle(Color.muted) }
         }
     }
 
@@ -313,9 +313,9 @@ private struct SuggestionSection: View {
         Section {
             if let suggestion {
                 let s = suggestion.numbers
-                VStack(alignment: .leading, spacing: 4) {
-                    line("Calories", s.kcal, current.kcal, "kcal").font(.headline)
-                    Text(suggestion.energy.why).font(.footnote).foregroundStyle(Color.muted)
+                VStack(alignment: .leading, spacing: 8) {
+                    line("Calories", s.kcal, current.kcal, "kcal").font(.strong)
+                    Text(suggestion.energy.why).font(.small).foregroundStyle(Color.muted)
                 }
                 line("Protein", s.protein, current.protein, "g")
                 line("Fat", s.fat, current.fat, "g")
@@ -335,7 +335,7 @@ private struct SuggestionSection: View {
             Spacer()
             VStack(alignment: .trailing) {
                 Text(show(new, unit))
-                if new != old { Text(old == nil ? "Not set now" : "Now \(show(old, unit))").font(.footnote).foregroundStyle(Color.muted) }
+                if new != old { Text(old == nil ? "Not set now" : "Now \(show(old, unit))").font(.small).foregroundStyle(Color.muted) }
             }
         }
         .accessibilityElement(children: .combine)

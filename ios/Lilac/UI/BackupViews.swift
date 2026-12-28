@@ -36,17 +36,17 @@ struct SaveKeyNotice: View {
         if backup.keyUnsaved, backup.lastSuccess != nil {
             HStack(spacing: 0) {
                 Button(action: open) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 8) {
                         Image(systemName: "key").foregroundStyle(Color.lavender)
                         VStack(alignment: .leading) {
-                            Text("Save your recovery key").font(.subheadline.weight(.semibold))
-                            Text("It opens your backups if you lose this iPhone.").font(.footnote).foregroundStyle(Color.muted)
+                            Text("Save your recovery key").font(.strong)
+                            Text("It opens your backups if you lose this iPhone.").font(.small).foregroundStyle(Color.muted)
                         }
                         Spacer()
                     }
                     .contentShape(.rect)
                 }
-                Button { backup.keySeen() } label: { Image(systemName: "xmark").font(.footnote).foregroundStyle(Color.muted).frame(width: 44, height: 44).contentShape(.rect) }
+                Button { backup.keySeen() } label: { Image(systemName: "xmark").font(.small).foregroundStyle(Color.muted).frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                     .accessibilityLabel("Hide this notice")
             }
             .buttonStyle(.plain)
@@ -84,7 +84,7 @@ struct BackupRows: View {
         LabeledContent("Last backup", value: backup.lastSuccess?.formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
         if let place = backup.place { LabeledContent("Saved in", value: name(place)) }
         if backup.place == .icloud { LabeledContent("Uploaded to iCloud", value: uploaded) }
-        if case .failed(let why) = backup.upload { Text(why).font(.footnote).foregroundStyle(Color.rose) }
+        if case .failed(let why) = backup.upload { Text(why).font(.small).foregroundStyle(Color.rose) }
         Button { backup.run() } label: {
             HStack {
                 Text(backup.isBusy ? "Backing up" : "Back up now")
@@ -268,11 +268,11 @@ struct RecoveryKeySheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     Text("Backups are locked with this key. It's also in your iCloud Keychain, so a new iPhone normally finds it by itself. Keep a copy somewhere else in case it doesn't: without the key, nobody can open the backups.")
                     if let key {
                         Text(key).font(.system(.title3, design: .monospaced, weight: .semibold)).textSelection(.enabled)
-                            .frame(maxWidth: .infinity).padding().background(Color.card, in: .rect(cornerRadius: 14))
+                            .frame(maxWidth: .infinity).padding().background(Color.card, in: .rect(cornerRadius: 16))
                         ShareLink("Save a copy", item: "Lilac recovery key: \(key)").buttonStyle(SoftButton())
                     } else { Text("The keychain isn't available right now. Unlock your iPhone and try again.").foregroundStyle(Color.rose) }
                 }
@@ -329,7 +329,7 @@ struct RestoreSheet: View {
                         Button { read(f.url, scope: f.scope) } label: { FoundRow(found: f) }
                     }
                     if looking {
-                        HStack(spacing: 12) { ProgressView(); Text("Looking for backups").foregroundStyle(Color.muted) }
+                        HStack(spacing: 8) { ProgressView(); Text("Looking for backups").foregroundStyle(Color.muted) }
                     } else if !sure {
                         Text("Lilac couldn't check iCloud. Try again when you're online.").foregroundStyle(Color.muted)
                     } else if found.isEmpty {
@@ -340,7 +340,7 @@ struct RestoreSheet: View {
                 Section { Button("Choose a file") { picking = true } } footer: { Text("For a backup kept in another folder.") }
             }
             .disabled(work != nil)
-            .overlay { if work != nil { ProgressView("Getting the backup").padding(20).background(Color.card, in: .rect(cornerRadius: 14)) } }
+            .overlay { if work != nil { ProgressView("Getting the backup").padding(16).background(Color.card, in: .rect(cornerRadius: 16)) } }
             .settingsPage("Restore a backup")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
@@ -420,9 +420,9 @@ private struct FoundRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(found.entry.day.date(minute: 720).formatted(date: .long, time: .omitted)).foregroundStyle(Color.ink)
-            Text(detail).font(.footnote).foregroundStyle(Color.muted)
+            Text(detail).font(.small).foregroundStyle(Color.muted)
         }
         .accessibilityElement(children: .combine)
     }

@@ -170,9 +170,9 @@ private struct SetupProgress: View {
     var back: () -> Void
     var body: some View {
         HStack {
-            Button(action: back) { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
+            Button(action: back) { Image(systemName: "chevron.left").frame(width: Space.touch, height: Space.touch) }.accessibilityLabel("Back")
             ProgressView(value: Double(step), total: Double(total)).accessibilityLabel("Step \(step) of \(total)")
-            Color.clear.frame(width: 44, height: 44)
+            Color.clear.frame(width: Space.touch, height: Space.touch)
         }
         .padding(.horizontal, 8)
     }
@@ -190,8 +190,8 @@ private struct SetupPage<Content: View>: View {
         Form {
             // A header, not a row: a row's rounded corners clip the first letters.
             Section {} header: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.title.weight(.bold)).fontDesign(.rounded).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.hero).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
                     Text(detail).font(.body).foregroundStyle(Color.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -214,15 +214,15 @@ private struct ChoiceRow: View {
     var pick: () -> Void
     var body: some View {
         Button(action: pick) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(title).foregroundStyle(Color.ink)
-                    if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                    if let detail { Text(detail).font(.small).foregroundStyle(Color.muted) }
                 }
                 Spacer(minLength: 0)
                 CheckMark(on: on).accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Space.touch)
             .contentShape(.rect)
         }
         .buttonStyle(PopButton())
@@ -232,16 +232,17 @@ private struct ChoiceRow: View {
 }
 
 private struct WelcomeStep: View {
+    @Environment(AppStore.self) private var store
     @Binding var name: String
     var next: () -> Void
     @State private var problem: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 24) {
             Spacer()
             Image("Buddy").resizable().scaledToFit().frame(height: 190).accessibilityHidden(true).popIn()
-            Text("Lilac").font(.system(size: 52, weight: .bold, design: .rounded)).popIn(1)
-            Text("Your week of training and meals, and the one thing to do next.").font(.title3).foregroundStyle(Color.muted)
+            Text("Lilac").font(.hero).popIn(1)
+            Text("Your week of training and meals, and the one thing to do next.").foregroundStyle(Color.ink)
             Spacer()
             SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName] } onCompletion: { result in
                 switch result {
@@ -255,12 +256,14 @@ private struct WelcomeStep: View {
                 case .failure: problem = "Apple sign-in isn't available right now. You can carry on without it."
                 }
             }
-            .signInWithAppleButtonStyle(.black).frame(height: 50).clipShape(.rect(cornerRadius: 14))
+            .signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(.rect(cornerRadius: 16))
             Button("Continue without it", action: next).buttonStyle(SoftButton()).frame(maxWidth: .infinity)
-            RestoreButton(title: "I have a Lilac backup").frame(maxWidth: .infinity, minHeight: 44)
-            Text(problem ?? "Your log stays on this iPhone. Signing in only fills in your name.").font(.footnote).foregroundStyle(problem == nil ? Color.muted : Color.rose)
+            RestoreButton(title: "I have a Lilac backup").frame(maxWidth: .infinity, minHeight: Space.touch)
+            Text(problem ?? "Your log stays on this iPhone. Signing in only fills in your name.").font(.small).foregroundStyle(problem == nil ? Color.muted : Color.rose)
         }
-        .padding(24)
+        .padding(Space.edge)
+        .background(alignment: .top) { SkyScene(sky: Sky(minute: store.minute)).containerRelativeFrame(.vertical) { h, _ in h * 0.7 }.ignoresSafeArea() }
+        .background(Color.canvas)
     }
 }
 
@@ -319,9 +322,9 @@ private struct AboutSection: View {
     }
 
     private func field<C: View>(_ source: String?, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             content()
-            if let source { Text(source).font(.footnote).foregroundStyle(Color.muted) }
+            if let source { Text(source).font(.small).foregroundStyle(Color.muted) }
         }
     }
 

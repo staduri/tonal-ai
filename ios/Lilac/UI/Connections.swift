@@ -135,7 +135,7 @@ private struct GoogleConfirmSection: View {
 
     var body: some View {
         Section {
-            Text(email).font(.headline).textSelection(.enabled)
+            Text(email).font(.strong).textSelection(.enabled)
             Button(action: connect) { BusyLabel(text: busy ? "Connecting" : "Connect this account", busy: busy) }.disabled(busy)
             Button("Choose a different account", action: another).disabled(busy)
         } header: { Text("Is this the account you use with Nuven?") } footer: {
@@ -175,28 +175,28 @@ struct ConnectionRows: View {
             NuvenService.shared.disconnect(); store.connectionsChanged()
         }) { signIn = .nuven }
         .sheet(item: $signIn) { SignInSheet(service: $0) }
-        if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+        if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
     }
 
     private func row(_ name: String, _ detail: String, _ symbol: String, _ state: String?, disconnect: (() -> Void)? = nil, connect: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: symbol).foregroundStyle(Color.lavender).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(name)
-                Text(detail).font(.footnote).foregroundStyle(Color.muted)
+                Text(detail).font(.small).foregroundStyle(Color.muted)
             }
             Spacer()
             if let state {
                 if let disconnect {
-                    Menu(state) { Button("Disconnect \(name)", role: .destructive, action: disconnect) }.font(.subheadline)
+                    Menu(state) { Button("Disconnect \(name)", role: .destructive, action: disconnect) }.font(.body)
                 } else {
-                    Button(state, action: connect).font(.subheadline)
+                    Button(state, action: connect).font(.body)
                 }
             } else {
-                Button("Connect", action: connect).font(.subheadline.weight(.semibold)).accessibilityLabel("Connect \(name)")
+                Button("Connect", action: connect).font(.strong).accessibilityLabel("Connect \(name)")
             }
         }
         .buttonStyle(.borderless)
-        .frame(minHeight: 52)
+        .frame(minHeight: 56)
     }
 }
