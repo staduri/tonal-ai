@@ -20,12 +20,13 @@ extension Font {
 }
 
 /// Forms and lists whose rows are the same colour as the cards. iOS's own rows turn a flat grey in dark mode.
+/// Every row is at least `Space.touch` tall here, so rows must not add their own minimum height on top of the row's insets.
 struct CardForm<Content: View>: View {
     @ViewBuilder var content: Content
-    var body: some View { Form { Group { content }.listRowBackground(Color.card) } }
+    var body: some View { Form { Group { content }.listRowBackground(Color.card) }.environment(\.defaultMinListRowHeight, Space.touch) }
 }
 
 struct CardList<Content: View>: View {
     @ViewBuilder var content: Content
-    var body: some View { List { Group { content }.listRowBackground(Color.card) } }
+    var body: some View { List { Group { content }.listRowBackground(Color.card) }.environment(\.defaultMinListRowHeight, Space.touch) }
 }

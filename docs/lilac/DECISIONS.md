@@ -55,3 +55,5 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-28 | One pull request per tab, or one for the whole restyle? | One, with a commit per group. The shared sizes and colours change every screen at once, so the simulator run only means something for all of them together | main session |
 | 2026-12-28 | A tick on the shopping list when the plan changes later? | It counts for the amount that was ticked. Needing more brings the item back | lilac-engineer |
 | 2026-12-28 | What leads the weekly summary? | The first good thing, otherwise the first thing worth a look. Never a grade | lilac-pm |
+| 2026-12-28 | Skeletons or spinners while loading? | A greyed-out copy of the page's own cards only where a whole page waits (Trends, weekly summary, Tonal lists, the three workout options). Busy buttons and rows keep a spinner | lilac-pm |
+| 2026-12-28 | How is "today" marked in Week and the History calendar? | Bold ink number on a neutral fill. Lavender stays for taps, ticks and what was selected | lilac-pm |

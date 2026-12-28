@@ -126,3 +126,8 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - A sheet that stays open after saving must check `store.problem` before it says "added".
 - A tick on a shopping list remembers how much was ticked, so needing more later brings the item back.
 - `-demo -demoScreen <name>` opens any one screen with made-up data (Debug only). GitHub's simulator photographs all of them on every push to `claude/**` that touches `ios/`, onto the `lilac-screenshots` branch.
+- `.frame(minHeight: Space.touch)` inside a Form row adds to the row's own insets, so Settings rows were 78 pt. `CardForm` and `CardList` set the 48 pt row minimum; rows add none. A custom-style button widens its tap area with padding, `contentShape`, then negative padding.
+- Swift Charts' automatic date labels ("Oct 25") cut off as "De…", worse at large text. Give date axes a month stride sized to the data shown, doubled at accessibility sizes.
+- A chart's legend comes from its colour scale, not from what was drawn: "Scale" was listed with no scale line. Build the scale from the sources that have points.
+- A whole page waiting gets its own shape greyed out (`.skeleton()` in `UI/Skeleton.swift`), not a spinner. Busy buttons and rows keep theirs. `-demoScreen loading` and `loading-list` show them.
+- Seven numbers across a calendar run together past `accessibility1`. Cap that grid with `.dynamicTypeSize(...DynamicTypeSize.accessibility1)`.

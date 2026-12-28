@@ -23,7 +23,8 @@ struct TrendsView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if health.needsAsking { askCard }
                     if let findings { sections(findings) }
-                    if !health.finished { ProgressView("Reading Apple Health").frame(maxWidth: .infinity) }
+                    // The page's own shape stands in while it waits, so nothing jumps when the findings arrive.
+                    if !health.finished || findings == nil { TrendsPlaceholder(cards: findings == nil ? 2 : 1, titled: findings == nil) }
                 }
                 .padding(Space.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,7 +63,25 @@ struct TrendsView: View {
         if !steady.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("No clear change")
-                ForEach(steady) { TrendCard(finding: $0, today: store.today) }
+                // Nothing moved, so a chart and two equal numbers would say it three times. The detail keeps the chart.
+                Card {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(steady) { f in
+                            if f.id != steady.first?.id { Divider() }
+                            NavigationLink(value: f.id) {
+                                HStack(spacing: 8) {
+                                    Text(f.sentence).foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
+                                }
+                                .padding(.vertical, Space.tight)
+                                .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(PopButton())
+                        }
+                    }
+                }
             }
         }
         // Until Apple Health has answered, "not enough" could be wrong.
@@ -123,6 +142,31 @@ struct TrendsView: View {
                 if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
             }
         }
+    }
+}
+
+/// Two finding cards as they will look, greyed out.
+struct TrendsPlaceholder: View {
+    var cards = 2
+    /// Off below findings that already have their title.
+    var titled = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if titled { SectionTitle("Changed") }
+            ForEach(0..<cards, id: \.self) { _ in
+                Card {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Your average sleep went up lately").font(.strong)
+                        RoundedRectangle(cornerRadius: 12).fill(Color.muted.opacity(0.2)).frame(height: 72)
+                        HStack(spacing: 24) {
+                            VStack(alignment: .leading, spacing: 0) { Text("Average before").font(.small); Text("7 h 10 min").font(.heading) }
+                            VStack(alignment: .leading, spacing: 0) { Text("Average lately").font(.small); Text("7 h 40 min").font(.heading) }
+                        }
+                    }
+                }
+            }
+        }
+        .skeleton("Reading Apple Health")
     }
 }
 

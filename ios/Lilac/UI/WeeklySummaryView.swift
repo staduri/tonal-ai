@@ -28,7 +28,8 @@ struct WeeklySummaryView: View {
                     if let lead = lead(review) { hero(lead) }
                     if review.isEmpty, health.finished { empty(review) } else { content(review) }
                 }
-                if !health.finished { ProgressView("Reading Apple Health").frame(maxWidth: .infinity) }
+                // The page's own shape stands in while it waits. Once the week is worked out, only Apple Health's part still waits.
+                if review?.start != week { SummaryPlaceholder(whole: true) } else if !health.finished { SummaryPlaceholder(whole: false) }
             }
             .padding(Space.edge)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,5 +258,33 @@ struct SummaryReminderSection: View {
                                                        : "Looks back on the week before, Monday to Sunday. It can come a little later to keep clear of other reminders.")
             }
         }
+    }
+}
+
+/// The summary's hero and a section, greyed out, while the week is worked out.
+struct SummaryPlaceholder: View {
+    /// The whole page, or only the Apple Health section below a week already shown.
+    var whole = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if whole {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("You did most of your plan this week").font(.hero)
+                    Text("3 strength sessions and 2 walks.")
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                if whole { SectionTitle("Activity") }
+                Card {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(0..<(whole ? 4 : 2), id: \.self) { _ in
+                            HStack { Text("Strength sessions"); Spacer(); Text("3 of 3") }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .skeleton(whole ? "Working out the week" : "Reading Apple Health")
     }
 }

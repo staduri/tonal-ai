@@ -476,9 +476,13 @@ private struct OptionsStep: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.gap) {
-                if isMaking { HStack(spacing: 8) { ProgressView(); Text("Putting three together").foregroundStyle(Color.muted) } }
                 if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
-                ForEach(Array(options.enumerated()), id: \.element.id) { i, o in OptionCard(option: o) { pick(o) }.disabled(isMaking).popIn(i) }
+                if isMaking {
+                    // Three cards shaped like the ones on their way. Earlier options come back if this fails.
+                    OptionPlaceholders()
+                } else {
+                    ForEach(Array(options.enumerated()), id: \.element.id) { i, o in OptionCard(option: o) { pick(o) }.popIn(i) }
+                }
                 if !options.isEmpty || !isMaking {
                     Button(options.isEmpty ? "Try again" : "Show me three others", action: again).buttonStyle(SoftButton()).disabled(isMaking)
                 }
@@ -486,6 +490,24 @@ private struct OptionsStep: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.edge)
         }
+    }
+}
+
+/// Three option cards as they will look, greyed out, while they are put together.
+struct OptionPlaceholders: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.gap) {
+            ForEach(0..<3, id: \.self) { _ in
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Upper body strength").font(.strong)
+                        Text("6 exercises, 20 sets")
+                        ForEach(0..<4, id: \.self) { _ in HStack { Text("Bench press"); Spacer(minLength: 8); Text("3 × 10") } }
+                    }
+                }
+            }
+        }
+        .skeleton("Putting three together")
     }
 }
 

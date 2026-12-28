@@ -47,7 +47,7 @@ struct OnboardingView: View {
                 AboutSection(draft: $draft, health: health, thisYear: store.today.year)
             }
         case .activity:
-            SetupPage(title: "How active are you?", detail: activityDetail, next: draft.activity == nil ? "Skip" : "Continue", action: { move(1) }) {
+            SetupPage(title: "How active are you?", detail: activityDetail, next: draft.activity == nil ? "Skip" : "Continue", skips: draft.activity == nil, action: { move(1) }) {
                 Section {
                     ForEach(ActivityLevel.allCases, id: \.self) { level in
                         ChoiceRow(title: level.title, detail: level.detail, on: draft.activity == level) { draft.activity = level }
@@ -55,7 +55,7 @@ struct OnboardingView: View {
                 }
             }
         case .goal:
-            SetupPage(title: "Your goal", detail: "You can change this whenever you like.", next: draft.goal == nil ? "Skip" : "Continue", enabled: draft.goalProblem == nil, action: { move(1) }) {
+            SetupPage(title: "Your goal", detail: "You can change this whenever you like.", next: draft.goal == nil ? "Skip" : "Continue", skips: draft.goal == nil, enabled: draft.goalProblem == nil, action: { move(1) }) {
                 GoalSections(draft: $draft)
             }
         case .targets:
@@ -182,6 +182,8 @@ private struct SetupPage<Content: View>: View {
     var title: String
     var detail: String
     var next = "Continue"
+    /// Nothing is chosen yet, so the button only skips.
+    var skips = false
     var enabled = true
     var action: () -> Void
     @ViewBuilder var content: Content
@@ -202,7 +204,15 @@ private struct SetupPage<Content: View>: View {
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            Button(next, action: action).buttonStyle(FilledButton()).disabled(!enabled).padding(Space.edge).background(Color.canvas)
+            Group {
+                // Skipping is the quiet way on; the fill is for going on with an answer.
+                if skips {
+                    Button(action: action) { Text(next).frame(maxWidth: .infinity) }.buttonStyle(SoftButton())
+                } else {
+                    Button(next, action: action).buttonStyle(FilledButton())
+                }
+            }
+            .disabled(!enabled).padding(Space.edge).background(Color.canvas)
         }
     }
 }
@@ -222,8 +232,10 @@ private struct ChoiceRow: View {
                 Spacer(minLength: 0)
                 CheckMark(on: on).accessibilityHidden(true)
             }
-            .frame(minHeight: Space.touch)
+            // The row is already 48 tall (CardForm). The tap area reaches into its insets instead of adding to them.
+            .padding(.vertical, Space.tight)
             .contentShape(.rect)
+            .padding(.vertical, -Space.tight)
         }
         .buttonStyle(PopButton())
         .accessibilityAddTraits(on ? .isSelected : [])

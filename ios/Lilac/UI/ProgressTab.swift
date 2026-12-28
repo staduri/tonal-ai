@@ -10,6 +10,7 @@ struct ProgressTab: View {
     @State private var range = 90
     @State private var sharing: ShareSubject?
     @State private var router = Router.shared
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var weights: [BodyPoint] {
         let typed = store.measurements.compactMap { m in m.weightKg.map { BodyPoint(day: m.day, value: $0) } }
@@ -82,6 +83,7 @@ struct ProgressTab: View {
                             }
                         }
                         .chartYScale(domain: span(shown.map(\.value) + [store.profile.goalWeightKg].compactMap { $0 }))
+                        .chartXAxis { monthAxis(shown.map(\.day)) }
                         .frame(height: 190)
                         .accessibilityLabel("Weight over time")
                     }
@@ -118,7 +120,9 @@ struct ProgressTab: View {
     }
 
     @ViewBuilder private var fatCard: some View {
-        let scale = inRange(store.health.bodyFat), tape = inRange(navy)
+        // A line needs two readings. A source with nothing drawn gets no colour, no legend and no note.
+        let scale = inRange(store.health.bodyFat).count > 1 ? inRange(store.health.bodyFat) : [], tape = inRange(navy)
+        let sources = [("Scale", Color.lavender, scale), ("Tape", Color.honey, tape)].filter { !$0.2.isEmpty }
         if scale.count > 1 || tape.count > 1 {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Body fat")
@@ -133,14 +137,37 @@ struct ProgressTab: View {
                                 PointMark(x: .value("Day", p.day.date(minute: 720)), y: .value("%", p.value)).foregroundStyle(by: .value("Source", "Tape")).symbolSize(24)
                             }
                         }
-                        .chartForegroundStyleScale(["Scale": Color.lavender, "Tape": Color.honey])
+                        .chartForegroundStyleScale(domain: sources.map(\.0), range: sources.map(\.1))
                         .chartYScale(domain: span((scale + tape).map(\.value)))
+                        .chartXAxis { monthAxis((scale + tape).map(\.day)) }
                         .frame(height: 150)
-                        Text("The scale and the tape formula measure differently. Compare each with itself.").font(.small).foregroundStyle(Color.muted)
+                        if !scale.isEmpty, !tape.isEmpty {
+                            Text("The scale and the tape formula measure differently. Compare each with itself.").font(.small).foregroundStyle(Color.muted)
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// Dates under a chart, spaced so none is cut short, even at the largest text sizes.
+    private func monthAxis(_ days: [DayKey]) -> some AxisContent {
+        let (unit, count) = axisStride(days)
+        return AxisMarks(values: .stride(by: unit, count: count)) { _ in
+            AxisGridLine()
+            AxisValueLabel(format: unit == .weekOfYear ? .dateTime.month(.abbreviated).day() : count >= 12 ? .dateTime.year() : .dateTime.month(.abbreviated))
+        }
+    }
+
+    /// About three to five labels across whatever the chart shows: weeks under about six weeks, else months.
+    /// Big text gets half as many, except where three short labels still fit.
+    private func axisStride(_ days: [DayKey]) -> (Calendar.Component, Int) {
+        guard let first = days.min(), let last = days.max() else { return (.month, 1) }
+        let span = first.date().distance(to: last.date()) / 86_400
+        let big = textSize.isAccessibilitySize
+        if span < 45 { return (.weekOfYear, big ? 2 : 1) }
+        let months = span <= 125 ? 1 : span <= 400 ? 3 : span <= 800 ? 6 : 12
+        return (.month, big && months > 1 ? months * 2 : months)
     }
 
     private var summary: WeekSummary { WeeklyCheck.summary(days: store.today.week.compactMap { store.days[$0] }, today: store.today) }
