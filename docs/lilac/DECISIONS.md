@@ -52,3 +52,6 @@ Questions the reviewers settled so work could continue. Newest first. The owner 
 | 2026-12-28 | Which spacing? | 8, 16 and 24 only: 8 inside a group, 24 between groups, one 16 margin, 16 card padding, and at least 48 tall for anything tapped. This replaces 44 and any 4 or 32 | owner, in the skill |
 | 2026-12-28 | The drawn sky, glass and tint, now that the owner added a wider design system? | Dropped. "If there's no real image, there's no hero", and Lilac has none. This replaces the first two rows from 2026-12-27 | owner, in the skill |
 | 2026-12-28 | What is lavender for? | Things to tap, the state of something ticked, and data in charts. Everything else is ink or grey | owner, in the skill |
+| 2026-12-28 | One pull request per tab, or one for the whole restyle? | One, with a commit per group. The shared sizes and colours change every screen at once, so the simulator run only means something for all of them together | main session |
+| 2026-12-28 | A tick on the shopping list when the plan changes later? | It counts for the amount that was ticked. Needing more brings the item back | lilac-engineer |
+| 2026-12-28 | What leads the weekly summary? | The first good thing, otherwise the first thing worth a look. Never a grade | lilac-pm |
