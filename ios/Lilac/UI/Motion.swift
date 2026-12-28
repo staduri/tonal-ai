@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Lilac's few movements. All are short, none blocks a tap, and all stand still when Reduce Motion is on.
 enum Motion {
-    static let pop = Animation.spring(duration: 0.38, bounce: 0.32)
-    static let press = Animation.spring(duration: 0.22, bounce: 0.4)
+    static let pop = Animation.spring(duration: 0.25, bounce: 0.2)
+    static let press = Animation.spring(duration: 0.2, bounce: 0.2)
 }
 
 /// Gives way under the finger and springs back.
@@ -42,9 +42,6 @@ private struct PopIn: ViewModifier {
 
 extension View {
     func popIn(_ index: Int = 0) -> some View { modifier(PopIn(index: index)) }
-
-    /// Lifts a card off the page.
-    func lifted() -> some View { shadow(color: Color.lavender.opacity(0.16), radius: 14, y: 6) }
 }
 
 extension AnyTransition {
@@ -101,7 +98,6 @@ struct WeekDoneView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if !still { confetti } }
-        .background(alignment: .top) { SkyScene(sky: .evening).frame(height: 360).ignoresSafeArea() }
         .background(Color.canvas)
         .sensoryFeedback(.success, trigger: falling)
         .onAppear { falling = true }

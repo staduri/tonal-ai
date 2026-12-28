@@ -156,7 +156,7 @@ struct PhotoViewer: View {
 
     private var locked: some View {
         VStack(spacing: 16) {
-            Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(Color.lavender).accessibilityHidden(true)
+            Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(Color.muted).accessibilityHidden(true)
             Text("Your photos are locked.")
             Button("Unlock") { Task { await unlock() } }.buttonStyle(FilledButton()).disabled(asking)
         }

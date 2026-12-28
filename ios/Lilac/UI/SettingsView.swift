@@ -67,7 +67,7 @@ private struct SettingsList: View {
     private func row(_ page: SettingsView.Page, _ title: String, _ symbol: String, _ state: String? = nil) -> some View {
         NavigationLink(value: page) {
             HStack(spacing: 8) {
-                Image(systemName: symbol).foregroundStyle(Color.lavender).frame(width: 28).accessibilityHidden(true)
+                Image(systemName: symbol).foregroundStyle(Color.muted).frame(width: 28).accessibilityHidden(true)
                 Text(title)
                 Spacer(minLength: 8)
                 if let state { Text(state).font(.small).foregroundStyle(Color.muted).multilineTextAlignment(.trailing) }

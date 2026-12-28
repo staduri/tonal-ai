@@ -232,7 +232,7 @@ private struct ChoiceRow: View {
 }
 
 private struct WelcomeStep: View {
-    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
     @Binding var name: String
     var next: () -> Void
     @State private var problem: String?
@@ -241,8 +241,11 @@ private struct WelcomeStep: View {
         VStack(alignment: .leading, spacing: 24) {
             Spacer()
             Image("Buddy").resizable().scaledToFit().frame(height: 190).accessibilityHidden(true).popIn()
-            Text("Lilac").font(.hero).popIn(1)
-            Text("Your week of training and meals, and the one thing to do next.").foregroundStyle(Color.ink)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Lilac").font(.hero)
+                Text("Your week of training and meals, and the one thing to do next.").foregroundStyle(Color.muted)
+            }
+            .popIn(1)
             Spacer()
             SignInWithAppleButton(.continue) { $0.requestedScopes = [.fullName] } onCompletion: { result in
                 switch result {
@@ -256,13 +259,12 @@ private struct WelcomeStep: View {
                 case .failure: problem = "Apple sign-in isn't available right now. You can carry on without it."
                 }
             }
-            .signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(.rect(cornerRadius: 16))
+            .signInWithAppleButtonStyle(scheme == .dark ? .white : .black).id(scheme).frame(height: 56).clipShape(.rect(cornerRadius: 12))
             Button("Continue without it", action: next).buttonStyle(SoftButton()).frame(maxWidth: .infinity)
             RestoreButton(title: "I have a Lilac backup").frame(maxWidth: .infinity, minHeight: Space.touch)
             Text(problem ?? "Your log stays on this iPhone. Signing in only fills in your name.").font(.small).foregroundStyle(problem == nil ? Color.muted : Color.rose)
         }
         .padding(Space.edge)
-        .background(alignment: .top) { SkyScene(sky: Sky(minute: store.minute)).containerRelativeFrame(.vertical) { h, _ in h * 0.7 }.ignoresSafeArea() }
         .background(Color.canvas)
     }
 }

@@ -180,7 +180,7 @@ struct ConnectionRows: View {
 
     private func row(_ name: String, _ detail: String, _ symbol: String, _ state: String?, disconnect: (() -> Void)? = nil, connect: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(Color.lavender).frame(width: 28)
+            Image(systemName: symbol).foregroundStyle(Color.muted).frame(width: 28)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
                 Text(detail).font(.small).foregroundStyle(Color.muted)

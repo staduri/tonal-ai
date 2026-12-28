@@ -56,7 +56,6 @@ struct WeekView: View {
                     }
                 }
                 .padding(Space.edge)
-                .glow()
             }
             .background(Color.canvas)
             .navigationBarTitleDisplayMode(.inline)
@@ -132,15 +131,15 @@ struct WeekView: View {
         return HStack(spacing: 16) {
             layout {
                 VStack(spacing: 0) {
-                    Text(d.day.weekday.short).font(.small).lineLimit(1).foregroundStyle(d.day == store.today ? Color.lavender : Color.muted)
-                    Text("\(d.day.day)").font(.heading).foregroundStyle(d.day == store.today ? Color.lavender : Color.ink)
+                    Text(d.day.weekday.short).font(.small).lineLimit(1).foregroundStyle(d.day == store.today ? Color.ink : Color.muted)
+                    Text("\(d.day.day)").font(.heading).foregroundStyle(Color.ink)
                 }
                 .fixedSize().frame(width: textSize.isAccessibilitySize ? nil : dayWidth)
                 VStack(alignment: .leading, spacing: 8) {
                     if d.activities.isEmpty { Text(isEmpty ? "Nothing planned" : "Rest day").foregroundStyle(Color.muted) }
                     ForEach(d.activities) { a in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.small).frame(width: dayWidth / 2).foregroundStyle(Color.lavender)
+                            Image(systemName: a.status == .done ? "checkmark.circle.fill" : a.kind.symbol).font(.small).frame(width: dayWidth / 2).foregroundStyle(a.status == .done ? Color.lavender : Color.muted)
                             planned(a)
                             if a.workout?.tonalID != nil { Image(systemName: "checkmark.icloud").font(.small).foregroundStyle(Color.muted).accessibilityLabel("On Tonal") }
                         }
@@ -154,7 +153,7 @@ struct WeekView: View {
         }
         .padding(.vertical, 8)
         // Today reaches a little past the text, so it reads as the row to look at.
-        .background { if d.day == store.today { RoundedRectangle(cornerRadius: 16).fill(Color.lavenderSoft).padding(.horizontal, -8) } }
+        .background { if d.day == store.today { RoundedRectangle(cornerRadius: 12).fill(Color.lavenderSoft).padding(.horizontal, -8) } }
         .contentShape(.rect)
     }
 

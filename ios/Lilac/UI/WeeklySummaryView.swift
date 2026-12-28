@@ -32,7 +32,6 @@ struct WeeklySummaryView: View {
             }
             .padding(Space.edge)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .sky(Sky(minute: store.minute))
         }
         .background(Color.canvas)
         .navigationTitle("Weekly summary")
@@ -111,11 +110,10 @@ struct WeeklySummaryView: View {
     private func hero(_ f: WeekFact) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(f.text).font(.hero).foregroundStyle(Color.ink)
-            if let detail = f.detail { Text(detail).foregroundStyle(Color.ink.opacity(0.8)) }
+            if let detail = f.detail { Text(detail).foregroundStyle(Color.muted) }
             if let tip = f.tip { Text(tip) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.gap).glass()
         .accessibilityElement(children: .combine)
     }
 

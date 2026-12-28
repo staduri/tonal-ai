@@ -179,7 +179,7 @@ struct RemindersOffNotice: View {
             HStack(spacing: 0) {
                 Button { Task { await Notifier.shared.turnOn() } } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "bell.slash").foregroundStyle(Color.lavender)
+                        Image(systemName: "bell.slash").foregroundStyle(Color.muted)
                         VStack(alignment: .leading) {
                             Text("Reminders are off").font(.strong)
                             Text(state == .denied ? "Turn on notifications in iPhone Settings to get them." : "Turn on notifications to get them.")

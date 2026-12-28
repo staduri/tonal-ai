@@ -37,7 +37,7 @@ struct SaveKeyNotice: View {
             HStack(spacing: 0) {
                 Button(action: open) {
                     HStack(spacing: 8) {
-                        Image(systemName: "key").foregroundStyle(Color.lavender)
+                        Image(systemName: "key").foregroundStyle(Color.muted)
                         VStack(alignment: .leading) {
                             Text("Save your recovery key").font(.strong)
                             Text("It opens your backups if you lose this iPhone.").font(.small).foregroundStyle(Color.muted)

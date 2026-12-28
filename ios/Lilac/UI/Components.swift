@@ -27,19 +27,20 @@ struct FilledButton: ButtonStyle {
             .padding(8)
             .frame(maxWidth: .infinity, minHeight: Space.touch)
             .foregroundStyle(Color.onLavender)
-            .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 16))
+            .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 12))
             .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
 
 struct SoftButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.strong)
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(minHeight: Space.touch)
-            .foregroundStyle(Color.lavender)
-            .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 16))
+            .foregroundStyle(Color.lavender.opacity(enabled ? 1 : 0.5))
+            .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 12))
             .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }

@@ -137,7 +137,7 @@ struct UsualsView: View {
                 Text(title).font(.strong)
                 ForEach(changes) { c in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: c.kind.symbol).foregroundStyle(Color.lavender).accessibilityHidden(true)
+                        Image(systemName: c.kind.symbol).foregroundStyle(Color.muted).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("\(c.kind.verb) \(c.text)")
                             Text(c.evidence).font(.small).foregroundStyle(Color.muted)
@@ -260,7 +260,7 @@ struct UsualsView: View {
                                 Text(d.weekday.name).font(.small).foregroundStyle(Color.muted)
                                 ForEach(d.activities) { a in
                                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                        Image(systemName: a.activity.kind.symbol).font(.small).foregroundStyle(Color.lavender).accessibilityHidden(true)
+                                        Image(systemName: a.activity.kind.symbol).font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
                                         VStack(alignment: .leading, spacing: 0) {
                                             Text(Usuals.name(a.activity, a.isRepeat))
                                             Text("On \(Usuals.count(a.times, of: d.logged, d.weekday.name))").font(.small).foregroundStyle(Color.muted)

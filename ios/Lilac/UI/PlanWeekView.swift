@@ -414,7 +414,7 @@ private struct PlanActivityRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: activity.status == .done ? "checkmark.circle.fill" : activity.kind.symbol).font(.small).foregroundStyle(Color.lavender).accessibilityHidden(true)
+            Image(systemName: activity.status == .done ? "checkmark.circle.fill" : activity.kind.symbol).font(.small).foregroundStyle(activity.status == .done ? Color.lavender : Color.muted).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(activity.title)  \(Text("\(activity.minutes)\u{00A0}min").font(.small).foregroundStyle(Color.muted))")
                     .accessibilityLabel("\(activity.title), \(activity.minutes) minutes\(activity.status == .done ? ", done" : "")")

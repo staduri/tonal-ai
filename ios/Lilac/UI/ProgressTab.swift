@@ -37,7 +37,6 @@ struct ProgressTab: View {
                     ProgressPhotosCard()
                 }
                 .padding(Space.edge)
-                .glow()
             }
             .background(Color.canvas)
             .navigationTitle("Progress").navigationBarTitleDisplayMode(.inline)

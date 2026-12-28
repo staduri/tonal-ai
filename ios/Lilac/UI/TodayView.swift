@@ -66,7 +66,7 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    // The day belongs to the scene, so the thing to do is the biggest text.
+                    // The thing to do is the biggest text on the page.
                     NextUpCard(next: store.nextUp, day: today, open: { (sheetDay, opened) = (store.today, $0) }) { show($0) }.popIn()
                     notices
                     timeline.popIn(1)
@@ -74,7 +74,6 @@ struct TodayView: View {
                     if store.health.steps != nil || store.health.sleepHours != nil { healthFacts(store.health).popIn(3) }
                 }
                 .padding(Space.edge)
-                .sky(Sky(minute: store.minute))
             }
             .background(Color.canvas)
             .navigationTitle(store.today.weekday.name).navigationBarTitleDisplayMode(.inline)
@@ -128,7 +127,7 @@ struct TodayView: View {
     private func notice(_ title: String, _ detail: String, _ symbol: String, opens: Sheet) -> some View {
         Button { show(opens) } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol).foregroundStyle(Color.lavender)
+                Image(systemName: symbol).foregroundStyle(Color.muted)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.strong)
                     Text(detail).font(.small).foregroundStyle(Color.muted)
@@ -307,15 +306,6 @@ struct ShareIcon: View {
     }
 }
 
-/// `SoftButton` has the same colour as the next-up card, so it would disappear on it.
-private struct CardButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.strong).padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: Space.touch).foregroundStyle(Color.lavender)
-            .background(Color.card.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 16))
-            .modifier(Pressed(isPressed: configuration.isPressed))
-    }
-}
-
 struct NextUpCard: View {
     @Environment(AppStore.self) private var store
     var next: NextUp
@@ -397,10 +387,10 @@ struct NextUpCard: View {
                 Image(systemName: text.symbol)
                     .font(.title2)
                     .frame(width: 48, height: 48)
-                    .foregroundStyle(Color.lavender)
-                    .background(Color.card, in: .circle)
+                    .foregroundStyle(Color.ink)
+                    .background(Color.canvas, in: .circle)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(isLater ? "Coming up" : "Next up").font(.small.weight(.semibold)).foregroundStyle(Color.lavender)
+                    Text(isLater ? "Coming up" : "Next up").font(.small.weight(.semibold)).foregroundStyle(Color.muted)
                     Text(text.title).font(.hero)
                     if mealSlot == nil { Text(text.detail).foregroundStyle(Color.muted) }
                 }
@@ -413,8 +403,6 @@ struct NextUpCard: View {
 
             if let slot = mealSlot, let meal = day.meal(slot) {
                 IngredientList(day: day.day, meal: meal)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Color.card, in: .rect(cornerRadius: 16))
             }
             if case .activity(let a, _) = next, a.kind == .strength, store.shortSleep {
                 Label("You slept under 6 hours. A lighter session is fine today.", systemImage: "bed.double.fill")
@@ -424,7 +412,7 @@ struct NextUpCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass()
+        .background(Color.card, in: .rect(cornerRadius: 24))
     }
 
     private var isLater: Bool {
@@ -443,25 +431,25 @@ struct NextUpCard: View {
         case .activity(let a, _):
             VStack(spacing: 8) {
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
-                    Button("Build this workout on Tonal") { present(.build) }.buttonStyle(CardButton()).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Build this workout on Tonal") { present(.build) }.buttonStyle(SoftButton()).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 buttons("Done", skip: { set(.skipped, a) }) { set(.done, a) }
             }
         case .planNextWeek: buttons("Plan next week") { Router.shared.open(kind: Reminder.Kind.planWeek.rawValue) }
         case .closeDay: buttons("Close out today") { present(.closeOut) }
         case .upcomingMeal(let slot, _):
-            Button("Already ate it") { open(slot) }.buttonStyle(CardButton())
+            Button("Already ate it") { open(slot) }.buttonStyle(SoftButton())
         case .upcomingActivity(let a, _):
             HStack(spacing: 8) {
-                Button("Done early") { set(.done, a) }.buttonStyle(CardButton())
+                Button("Done early") { set(.done, a) }.buttonStyle(SoftButton())
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
-                    Button("Build on Tonal") { present(.build) }.buttonStyle(CardButton())
+                    Button("Build on Tonal") { present(.build) }.buttonStyle(SoftButton())
                 }
             }
         case .emptyPlan:
             HStack(spacing: 8) {
                 Button("Add a meal") { Router.shared.tab = .meals }.buttonStyle(FilledButton())
-                Button("Add a workout") { present(.day) }.buttonStyle(CardButton())
+                Button("Add a workout") { present(.day) }.buttonStyle(SoftButton())
             }
         case .allDone: EmptyView()
         }
@@ -485,7 +473,7 @@ struct NextUpCard: View {
                 if let skip { Button("Skip it", systemImage: "minus.circle", action: skip) }
             } label: {
                 Image(systemName: "ellipsis").font(.strong).frame(width: Space.touch, height: Space.touch)
-                    .foregroundStyle(Color.lavender).background(Color.card, in: .rect(cornerRadius: 16))
+                    .foregroundStyle(Color.lavender).background(Color.lavenderSoft, in: .rect(cornerRadius: 12))
             }
             .accessibilityLabel("Later or skip")
         }

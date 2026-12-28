@@ -27,7 +27,6 @@ struct TrendsView: View {
                 }
                 .padding(Space.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glow()
             }
             .background(Color.canvas)
             .navigationTitle("Trends").navigationBarTitleDisplayMode(.inline)

@@ -7,7 +7,7 @@ struct HistoryLink: View {
         NavigationLink { HistoryView() } label: {
             Card {
                 HStack(spacing: 16) {
-                    Image(systemName: "clock.arrow.circlepath").font(.heading).foregroundStyle(Color.lavender).accessibilityHidden(true)
+                    Image(systemName: "clock.arrow.circlepath").font(.heading).foregroundStyle(Color.muted).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("History").font(.strong).foregroundStyle(Color.ink)
                         Text("Look back at any day, or search").font(.small).foregroundStyle(Color.muted)

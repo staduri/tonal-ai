@@ -20,7 +20,6 @@ struct MealsView: View {
                     extrasSection
                 }
                 .padding(Space.edge)
-                .glow()
             }
             .background(Color.canvas)
             .navigationTitle(day == store.today ? "Meals" : day.long).navigationBarTitleDisplayMode(.inline)

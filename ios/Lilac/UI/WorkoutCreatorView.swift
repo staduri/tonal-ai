@@ -322,7 +322,6 @@ private struct CreatorDone: View {
             Button("Done", action: close).buttonStyle(FilledButton())
         }
         .padding(Space.edge)
-        .glow()
     }
 }
 
@@ -498,7 +497,7 @@ private struct OptionCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(option.title).font(.strong).foregroundStyle(Color.ink)
-                    Text("\(option.exercises.count) exercise\(option.exercises.count == 1 ? "" : "s"), \(option.exercises.map(\.sets).reduce(0, +)) sets").font(.body).foregroundStyle(Color.lavender)
+                    Text("\(option.exercises.count) exercise\(option.exercises.count == 1 ? "" : "s"), \(option.exercises.map(\.sets).reduce(0, +)) sets").font(.body).foregroundStyle(Color.muted)
                     ForEach(option.exercises.prefix(4)) { e in
                         HStack(alignment: .firstTextBaseline) {
                             Text(e.name).foregroundStyle(Color.ink)
