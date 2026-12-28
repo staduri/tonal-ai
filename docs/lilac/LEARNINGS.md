@@ -113,7 +113,7 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Meals that only hit the numbers look silly. Never two of the same food in a meal, and cap dense ones.
 - Save the placed session's id before sending, or a retry adds a second one.
 - A planner that may swap foods is the wrong tool for "fit my meal". Reuse only its amount tuning, and widen each food's limits to the amount it starts at, or a big plate is cut down before tuning starts.
-- The planner barely minds moving amounts it chose itself. On the person's own meal that cut potatoes from 300 g to 80 g and still missed. Weigh change heavily, try the smallest change that fits first, and leave a meal that can't fit as it is.
+- The planner barely minds moving amounts it chose itself. On the person's own meal that cut potatoes from 300 g to 80 g and still missed. Move each food only the way the meal needs, within half and double, never cut a vegetable, and leave a meal that can't fit as it is.
 - Fit amounts to a slot's fixed share, not to what is left today, or the same breakfast gets different amounts every day.
 - Test allergy words as people type them: "tree nuts", "nut allergy", "allergic to nuts". An unknown extra word must never switch the filter off.
 

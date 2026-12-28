@@ -64,26 +64,37 @@ public extension MealPlanner {
 
         let task = MealTask(day: DayKey(year: 2000, month: 1, day: 1), slots: [meal.slot], goal: room)
         let picks = rows.map { FoodPick(food: Food(id: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit, macros: $0.macros), amount: $0.quantity) }
-        func widen(_ size: inout Portion, _ a: Double) { (size.least, size.most) = (min(size.least, a), max(size.most, a)) }
+        let over = now.kcal > goal.kcal, short = now.protein < goal.protein * 0.9
+        /// What a person would call a small change: each food within half and double of its amount, moving only the way
+        /// the share needs. Over on calories, only a protein food may grow, and only while protein is short. Under,
+        /// nothing shrinks. A vegetable is never cut to make room.
+        func limits(_ size: inout Portion, _ p: FoodPick) {
+            let a = p.amount, role = role(p.food)
+            size.least = max(min(size.least, a), a / 2)
+            size.most = min(max(size.most, a), a * 2)
+            if role == .vegetable || !over { size.least = a }
+            if over, !(role == .protein && short) { size.most = a }
+        }
         // The smallest change that fits: first holding hard to the person's amounts, then less.
         var out: [FoodPick] = [], got = now
         for keep in [4.0, 1, 0.05] {
-            out = tuned([meal.slot: picks], task, keep: keep, bound: widen).choice[meal.slot] ?? []
+            out = tuned([meal.slot: picks], task, keep: keep, bound: limits).choice[meal.slot] ?? []
             got = kept + out.map { $0.food.macros(for: $0.amount) }.total
             if meets(got, goal) { break }
         }
-        // A meal these foods can't fit keeps its amounts. Moving everything and still missing makes a plate nobody
-        // would eat, and adding a food is the better advice. It also means fitting twice never moves anything.
+        // A meal these foods can't fit within those limits keeps its amounts, and adding a food is the better advice.
+        // It also means fitting twice never moves anything.
         guard out.count == rows.count, meets(got, goal) else { return .success(MealTune(amounts: from, got: now, goal: goal, fits: false, from: from)) }
-        let amounts = zip(rows, out).map { r, p in
-            // A food the search never moved keeps its exact amount, not one rounded to the step.
+        // A food the search never moved keeps its exact amount, not one rounded to the step, unless that tips it out.
+        let exact = zip(rows, out).map { r, p in
             var size = Portion(p.food)
-            widen(&size, r.quantity)
+            limits(&size, FoodPick(food: p.food, amount: r.quantity))
             return p.amount == size.fit(r.quantity) ? r.quantity : p.amount
         }
+        func sum(_ amounts: [Double]) -> Macros { kept + zip(rows, amounts).map { $0.macros * ($1 / $0.quantity) }.total }
+        let amounts = meets(sum(exact), goal) ? exact : out.map(\.amount)
         let result = Dictionary(zip(rows, amounts).map { ($0.id, $1) }, uniquingKeysWith: { a, _ in a })
-        let final = kept + zip(rows, amounts).map { $0.macros * ($1 / $0.quantity) }.total
-        return .success(MealTune(amounts: result, got: final, goal: goal, fits: meets(final, goal), from: from))
+        return .success(MealTune(amounts: result, got: sum(amounts), goal: goal, fits: true, from: from))
     }
 }
 

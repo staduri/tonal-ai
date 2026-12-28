@@ -221,8 +221,8 @@ public struct MealPlanner: Sendable {
         if fit(day.now, open: day.slots) == .tooLittle { day.clearMeals() }
     }
 
-    private enum Role { case protein, starch, fat, vegetable }
-    private static func role(_ f: Food) -> Role {
+    enum Role { case protein, starch, fat, vegetable }
+    static func role(_ f: Food) -> Role {
         let m = f.macros
         if m.fat * 9 > m.kcal * 0.7 { return .fat }
         if m.protein * 4 >= m.kcal * 0.3, m.protein * 4 >= m.carbs * 2 { return .protein }
@@ -277,13 +277,13 @@ public struct MealPlanner: Sendable {
     /// Moves portions a step at a time, within what fits on a plate, until the day adds up as well as it can.
     /// `keep` is how much moving away from the starting amounts costs. `bound` may change each food's limits from the amount it starts at, such as stretching them to take that amount in,
     /// so a large plate isn't cut down before tuning starts.
-    static func tuned(_ choice: MealChoice, _ task: MealTask, keep: Double = 0.05, bound: ((inout Portion, Double) -> Void)? = nil) -> Tuned {
+    static func tuned(_ choice: MealChoice, _ task: MealTask, keep: Double = 0.05, bound: ((inout Portion, FoodPick) -> Void)? = nil) -> Tuned {
         struct Row { var slot: Int, food: Food, per: Macros, size: Portion, wanted: Double, amount: Double }
         let slotShare = task.slots.map { Self.shares[$0]! }, allShares = slotShare.reduce(0, +)
         var rows = task.slots.enumerated().flatMap { s, slot in
             (choice[slot] ?? []).map { p in
                 var size = Portion(p.food)
-                bound?(&size, p.amount)
+                bound?(&size, p)
                 let a = size.fit(p.amount)
                 return Row(slot: s, food: p.food, per: p.food.macros * (1 / p.food.quantity), size: size, wanted: a, amount: a)
             }

@@ -57,11 +57,13 @@ private func applied(_ meal: Meal, _ t: MealTune) -> Meal {
     }
 
     @Test func tuneSingleFoodMeal() throws {
-        let meal = Meal(slot: .snack, items: [yogurt])
+        let meal = Meal(slot: .snack, items: [item("Greek Yogurt", 150, kcal: 73, protein: 10, carbs: 4, fat: 2)])
         let t = try tuned(meal, Macros(kcal: 2000, protein: 100, carbs: 250, fat: 65))
         #expect(t.fits)
         #expect(abs(t.got.kcal - 200) <= 14)
         #expect(MealPlanner.meets(MealPlanner.total(applied(meal, t)), t.goal))
+        // More than double is no longer the person's meal, so 100 g can't become 270.
+        #expect(!(try tuned(Meal(slot: .snack, items: [yogurt]), Macros(kcal: 2000, protein: 100, carbs: 250, fat: 65))).changes)
     }
 
     @Test func tuneLeavesMacrosUnknownItemsUntouched() {
@@ -141,6 +143,19 @@ private func applied(_ meal: Meal, _ t: MealTune) -> Meal {
         #expect(!t.fits && !t.changes, "These foods can't fit, so nothing moves")
         let again = try tuned(applied(meal, t), Macros(kcal: 2000, protein: 200, carbs: 150, fat: 67))
         #expect(!again.changes, "Fitting twice must change nothing")
+    }
+
+    @Test func anOverShareLunchMovesEachFoodTheRightWay() throws {
+        var lunch = SampleWeek.meals[1]
+        lunch.items[0].setQuantity(150)  // a heavy hand on the pasta
+        let t = try tuned(lunch, Macros(kcal: 2000, protein: 200, carbs: 150, fat: 67))
+        #expect(t.fits)
+        let (pasta, sauce, chicken, broccoli) = (lunch.items[0], lunch.items[1], lunch.items[2], lunch.items[3])
+        #expect(t.amounts[pasta.id]! < 150 && t.amounts[pasta.id]! >= 75)
+        #expect(t.amounts[sauce.id]! <= sauce.quantity)
+        #expect(t.amounts[chicken.id]! >= chicken.quantity && t.amounts[chicken.id]! <= chicken.quantity * 2)
+        #expect(t.amounts[broccoli.id] == broccoli.quantity)
+        #expect(!(try tuned(applied(lunch, t), Macros(kcal: 2000, protein: 200, carbs: 150, fat: 67))).changes)
     }
 
     @Test func applyStopsWhenTheMealChangedSince() throws {
