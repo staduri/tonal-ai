@@ -25,12 +25,12 @@ struct TrendsView: View {
                     if let findings { sections(findings) }
                     if !health.finished { ProgressView("Reading Apple Health").frame(maxWidth: .infinity) }
                 }
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 32)
+                .padding(Space.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .glow()
             }
             .background(Color.canvas)
-            .navigationTitle("Trends")
+            .navigationTitle("Trends").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { id in
                 if let f = findings?.first(where: { $0.id == id }) { TrendDetail(finding: f, today: store.today) }
             }
@@ -50,9 +50,9 @@ struct TrendsView: View {
         let steady = all.filter { if case .steady = $0.outcome { true } else { false } }
         let waiting = all.filter { $0.missingText != nil }
         if !changed.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Changed")
-                ForEach(changed) { TrendCard(finding: $0, today: store.today) }
+                ForEach(changed) { TrendCard(finding: $0, today: store.today, leads: $0.id == changed.first?.id) }
             }
         } else if health.finished {
             Card {
@@ -61,7 +61,7 @@ struct TrendsView: View {
             }
         }
         if !steady.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("No clear change")
                 ForEach(steady) { TrendCard(finding: $0, today: store.today) }
             }
@@ -77,7 +77,7 @@ struct TrendsView: View {
                                 NavigationLink(value: f.id) {
                                     HStack {
                                         waitingRow(f)
-                                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                                        Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
                                     }
                                     .contentShape(.rect)
                                 }
@@ -85,30 +85,30 @@ struct TrendsView: View {
                             }
                         }
                     }
-                    .padding(.top, 10)
+                    .padding(.top, 8)
                 } label: {
-                    Text("Not enough data yet").font(.headline).foregroundStyle(Color.ink).frame(minHeight: 32)
+                    Text("Not enough data yet").font(.strong).foregroundStyle(Color.ink).frame(minHeight: 32)
                 }
             }
         }
     }
 
     private func waitingRow(_ f: TrendFinding) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(f.sentence).foregroundStyle(Color.ink)
-            Text(f.missingText ?? "").font(.footnote).foregroundStyle(Color.muted)
+            Text(f.missingText ?? "").font(.small).foregroundStyle(Color.muted)
         }
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
     private var askCard: some View {
         Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("See more trends").font(.headline)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("See more trends").font(.strong)
                 Text(healthAsked ? "Lilac can now also read heart rate variability, exercise minutes and VO2 max from Apple Health. The readings stay on this iPhone."
                                  : "Lilac can compare your weight, sleep, heart rate and activity from Apple Health. The readings stay on this iPhone.")
-                    .font(.subheadline).foregroundStyle(Color.muted)
+                    .font(.small).foregroundStyle(Color.muted)
                 Button("Choose what to share") {
                     Task {
                         do {
@@ -121,7 +121,7 @@ struct TrendsView: View {
                     }
                 }
                 .buttonStyle(SoftButton())
-                if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
             }
         }
     }
@@ -134,18 +134,19 @@ private extension TrendFinding.Goal {
 private struct TrendCard: View {
     var finding: TrendFinding
     var today: DayKey
+    var leads = false
 
     var body: some View {
         if let c = finding.comparison {
             NavigationLink(value: finding.id) {
                 Card {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 16) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(finding.sentence).font(.headline).foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                            Text(finding.sentence).font(leads ? .hero : .strong).foregroundStyle(Color.ink).multilineTextAlignment(.leading)
                             Spacer(minLength: 8)
-                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.muted).accessibilityHidden(true)
+                            Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted).accessibilityHidden(true)
                         }
-                        if let goal = finding.goal { Text(goal.text).font(.subheadline).foregroundStyle(Color.muted) }
+                        if let goal = finding.goal { Text(goal.text).font(.small).foregroundStyle(Color.muted) }
                         TrendChart(finding: finding, comparison: c, start: finding.metric.rule.start(today), end: c.end, blockDays: finding.metric.rule.blockDays, small: true)
                             .frame(height: 72)
                             .accessibilityHidden(true)
@@ -167,7 +168,7 @@ private struct ComparisonNumbers: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 24) { earlier; recent }
-            VStack(alignment: .leading, spacing: 10) { earlier; recent }
+            VStack(alignment: .leading, spacing: 8) { earlier; recent }
         }
     }
 
@@ -175,12 +176,12 @@ private struct ComparisonNumbers: View {
     private var recent: some View { number("Average since \(comparison.recentFrom.brief)", comparison.recent, .lavender) }
 
     private func number(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
                 Capsule().fill(color).frame(width: 14, height: 3).accessibilityHidden(true)
-                Text(title).font(.footnote).foregroundStyle(Color.muted)
+                Text(title).font(.small).foregroundStyle(Color.muted)
             }
-            Text(metric.text(value)).font(.title3.weight(.semibold).monospacedDigit()).fontDesign(.rounded).foregroundStyle(Color.ink)
+            Text(metric.text(value)).font(.heading.monospacedDigit()).foregroundStyle(Color.ink)
         }
         .accessibilityElement(children: .combine)
     }
@@ -238,7 +239,7 @@ private struct TrendDetail: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 Picker("Range", selection: $range) {
                     Text("1 mo").accessibilityLabel("1 month").tag(30)
                     Text("3 mo").accessibilityLabel("3 months").tag(91)
@@ -246,23 +247,22 @@ private struct TrendDetail: View {
                     Text("12 mo").accessibilityLabel("12 months").tag(365)
                 }
                 .pickerStyle(.segmented)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(finding.missingText ?? finding.sentence).font(.title3.weight(.semibold)).fontDesign(.rounded)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(finding.missingText ?? finding.sentence).font(.hero)
                     if let goal = finding.goal { Text(goal.text).foregroundStyle(Color.muted) }
                 }
                 Card { chart }
                 if let c = finding.comparison {
                     Card {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 16) {
                             ComparisonNumbers(metric: metric, comparison: c)
                             Text("Compares \(c.recentFrom.brief) to \(c.end.brief) with \(c.earlierFrom.brief) to \(c.recentFrom.adding(-1).brief).\(metric.rule.dropsOutliers ? " Readings far from the rest are left out of the averages." : "")")
-                                .font(.footnote).foregroundStyle(Color.muted)
+                                .font(.small).foregroundStyle(Color.muted)
                         }
                     }
                 }
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.bottom, 32)
+            .padding(Space.edge)
         }
         .background(Color.canvas)
         .navigationTitle(metric.name)
@@ -276,13 +276,13 @@ private struct TrendDetail: View {
         } else if dots.count == 1 {
             Text("One \(weekly ? "week" : "day") with readings in this range: \(metric.text(dots[0].value)).").foregroundStyle(Color.muted)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 TrendChart(finding: finding, comparison: finding.comparison, start: start, end: end, blockDays: weekly ? 7 : 1)
                     .frame(height: 240)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(metric.name) over time")
                     .accessibilityValue("From \(metric.text(dots.map(\.value).min() ?? 0)) to \(metric.text(dots.map(\.value).max() ?? 0))")
-                Text("\(weekly ? "Each dot is a week's average" : "Each dot is a day"), in \(metric.unitName).").font(.footnote).foregroundStyle(Color.muted)
+                Text("\(weekly ? "Each dot is a week's average" : "Each dot is a day"), in \(metric.unitName).").font(.small).foregroundStyle(Color.muted)
             }
         }
     }

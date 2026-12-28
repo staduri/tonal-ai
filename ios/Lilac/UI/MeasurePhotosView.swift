@@ -26,10 +26,10 @@ struct MeasurePhotosSection: View {
 
     var body: some View {
         let saved = PhotoStore.shared.current(measurement)
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         Section {
             layout { ForEach(PhotoAngle.all) { tile($0, saved: saved[$0]) } }
-                .padding(.vertical, 4)
+                .padding(.vertical, 8)
                 .shieldsScreen()
                 .fullScreenCover(item: $open) { page in
                     switch page {
@@ -45,7 +45,7 @@ struct MeasurePhotosSection: View {
             Button { open = .capture(angle) } label: {
                 Color.clear.frame(maxWidth: .infinity).frame(height: 120)
                     .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                    .clipShape(.rect(cornerRadius: 14)).contentShape(.rect)
+                    .clipShape(.rect(cornerRadius: 16)).contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(angle.name) photo, not saved yet")
@@ -64,13 +64,13 @@ struct MeasurePhotosSection: View {
     }
 
     private func face(_ name: String, _ icon: String, _ detail: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Color.lavender)
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Color.ink)
-            Text(detail).font(.footnote).foregroundStyle(Color.muted)
+        VStack(spacing: 8) {
+            Image(systemName: icon).font(.heading).foregroundStyle(Color.lavender)
+            Text(name).font(.strong).foregroundStyle(Color.ink)
+            Text(detail).font(.small).foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, minHeight: 120)
-        .background(Color.lavenderSoft, in: .rect(cornerRadius: 14))
+        .background(Color.lavenderSoft, in: .rect(cornerRadius: 16))
         .contentShape(.rect)
     }
 }
@@ -80,7 +80,7 @@ struct PhotoCountLine: View {
     var measurement: UUID
     var body: some View {
         let n = PhotoStore.shared.current(measurement).count
-        if n > 0 { Label(n == 1 ? "1 photo" : "\(n) photos", systemImage: "lock.fill").font(.footnote).foregroundStyle(Color.muted) }
+        if n > 0 { Label(n == 1 ? "1 photo" : "\(n) photos", systemImage: "lock.fill").font(.small).foregroundStyle(Color.muted) }
     }
 }
 
@@ -90,12 +90,12 @@ struct ProgressPhotosCard: View {
     var body: some View {
         let photos = PhotoStore.shared.photos
         if !photos.isEmpty || open {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Photos")
                 Card {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 16) {
                         Button("View and compare photos", systemImage: "lock.fill") { open = true }.buttonStyle(SoftButton())
-                        Text(photoPromise).font(.footnote).foregroundStyle(Color.muted)
+                        Text(photoPromise).font(.small).foregroundStyle(Color.muted)
                     }
                 }
             }
@@ -160,7 +160,7 @@ struct PhotoViewer: View {
             Text("Your photos are locked.")
             Button("Unlock") { Task { await unlock() } }.buttonStyle(FilledButton()).disabled(asking)
         }
-        .padding(24)
+        .padding(16)
     }
 
     private func unlock() async {
@@ -172,29 +172,29 @@ struct PhotoViewer: View {
     }
 
     private var content: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             if lock == .openWithoutPasscode {
-                Text("This iPhone has no passcode, so anyone holding it can open these. Set one in the Settings app.").font(.footnote).foregroundStyle(Color.rose)
+                Text("This iPhone has no passcode, so anyone holding it can open these. Set one in the Settings app.").font(.small).foregroundStyle(Color.rose)
             }
             if angles.count > 1 {
                 Picker("Angle", selection: $angle) { ForEach(angles) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
             }
             if comparing, let shown, let earlier {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
                     column(earlier, choose: $other, from: files.filter { $0.id != shown.id })
                     column(shown, choose: $main, from: files.filter { $0.id != earlier.id })
                 }
             } else if let shown {
                 column(shown, choose: $main, from: files)
                 if !store.measurements.contains(where: { $0.id == shown.measurement }) {
-                    Text("The measurements for this photo aren't in Lilac now. Restoring a backup can do that.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("The measurements for this photo aren't in Lilac now. Restoring a backup can do that.").font(.small).foregroundStyle(Color.muted)
                 }
-                Button("Delete photo", role: .destructive) { deleting = true }.tint(.red).frame(minHeight: 44)
+                Button("Delete photo", role: .destructive) { deleting = true }.tint(.red).frame(minHeight: Space.touch)
                     .confirmationDialog("Delete this photo?", isPresented: $deleting, titleVisibility: .visible) {
                         Button("Delete photo", role: .destructive) { delete(shown) }
                     } message: { Text("There is no other copy in Lilac. This can't be undone.") }
             }
-            if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+            if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
         }
         .padding(Space.edge)
         .onChange(of: angle) { _, _ in
@@ -212,10 +212,10 @@ struct PhotoViewer: View {
                 Menu {
                     Picker("Date", selection: Binding(get: { photo.id }, set: { choose.wrappedValue = $0 })) { ForEach(options) { Text(date($0)).tag($0.id) } }
                 } label: {
-                    Label(date(photo), systemImage: "chevron.up.chevron.down").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                    Label(date(photo), systemImage: "chevron.up.chevron.down").frame(maxWidth: .infinity, minHeight: Space.touch).contentShape(.rect)
                 }
                 .accessibilityLabel("Date, \(date(photo))")
-            } else { Text(date(photo)).frame(minHeight: 44) }
+            } else { Text(date(photo)).frame(minHeight: Space.touch) }
             StoredPhoto(photo: photo, label: "\(photo.angle.name) photo, \(date(photo))")
         }
         .frame(maxWidth: .infinity)
@@ -242,8 +242,8 @@ private struct StoredPhoto: View {
     var body: some View {
         ZStack {
             Color.clear
-            if let image { Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 14)) }
-            else if failed { Text("This photo can't be opened.").font(.footnote).foregroundStyle(Color.muted) }
+            if let image { Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 16)) }
+            else if failed { Text("This photo can't be opened.").font(.small).foregroundStyle(Color.muted) }
             else { ProgressView() }
         }
         .accessibilityElement(children: .ignore)
@@ -289,7 +289,7 @@ struct PhotoCaptureView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 if let shot, let image = UIImage(data: shot) { review(shot, image) } else { take }
-                if let problem { Text(problem).font(.footnote).foregroundStyle(Color.rose) }
+                if let problem { Text(problem).font(.small).foregroundStyle(Color.rose) }
             }
             .padding(Space.edge)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -330,15 +330,15 @@ struct PhotoCaptureView: View {
     }
 
     private func review(_ data: Data, _ image: UIImage) -> some View {
-        VStack(spacing: 12) {
-            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 14))
+        VStack(spacing: 16) {
+            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 16))
                 .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Your \(angle.name.lowercased()) photo")
             Button("Use this photo") { done(data); dismiss() }.buttonStyle(FilledButton())
             HStack {
-                Button("Retake") { shot = nil }.frame(maxWidth: .infinity, minHeight: 44)
-                if hadPhoto { Button("Remove", role: .destructive) { done(nil); dismiss() }.tint(.red).frame(maxWidth: .infinity, minHeight: 44) }
+                Button("Retake") { shot = nil }.frame(maxWidth: .infinity, minHeight: Space.touch)
+                if hadPhoto { Button("Remove", role: .destructive) { done(nil); dismiss() }.tint(.red).frame(maxWidth: .infinity, minHeight: Space.touch) }
             }
-            Text("It's saved when you save the measurements.").font(.footnote).foregroundStyle(Color.muted)
+            Text("It's saved when you save the measurements.").font(.small).foregroundStyle(Color.muted)
         }
     }
 
@@ -346,14 +346,14 @@ struct PhotoCaptureView: View {
         switch camera.state {
         case .starting: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
-            CameraPreview(session: camera.session).aspectRatio(3 / 4, contentMode: .fit).clipShape(.rect(cornerRadius: 14))
+            CameraPreview(session: camera.session).aspectRatio(3 / 4, contentMode: .fit).clipShape(.rect(cornerRadius: 16))
                 .overlay { if let count { Text("\(count)").font(.system(size: 140, weight: .bold, design: .rounded)).foregroundStyle(.white).shadow(radius: 8) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .ignore).accessibilityLabel(front ? "Front camera" : "Back camera")
             HStack {
                 Menu {
                     Picker("Timer", selection: $timer) { Text("No timer").tag(0); Text("3 seconds").tag(3); Text("10 seconds").tag(10) }
-                } label: { Label(timer == 0 ? "Timer" : "\(timer) s", systemImage: "timer").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                } label: { Label(timer == 0 ? "Timer" : "\(timer) s", systemImage: "timer").frame(maxWidth: .infinity, minHeight: Space.touch).contentShape(.rect) }
                 Button { count == nil ? shoot() : stopCounting() } label: {
                     Image(systemName: count == nil ? "circle.inset.filled" : "stop.circle").font(.system(size: 64)).frame(minWidth: 72, minHeight: 72)
                 }
@@ -361,14 +361,14 @@ struct PhotoCaptureView: View {
                 Button {
                     front.toggle()
                     Task { await camera.start(front: front) }
-                } label: { Label("Flip", systemImage: "arrow.triangle.2.circlepath.camera").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                } label: { Label("Flip", systemImage: "arrow.triangle.2.circlepath.camera").frame(maxWidth: .infinity, minHeight: Space.touch).contentShape(.rect) }
                     .accessibilityLabel("Switch to the \(front ? "back" : "front") camera")
             }
             .disabled(working)
             choose
         case .refused:
             message("Lilac can't use the camera. You can allow it in Settings, or choose a photo.")
-            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.frame(minHeight: 44)
+            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.frame(minHeight: Space.touch)
             choose
         case .unavailable:
             message("The camera isn't available right now. You can choose a photo instead.")
@@ -377,7 +377,7 @@ struct PhotoCaptureView: View {
     }
 
     private func message(_ text: String) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
             Image(systemName: "camera").font(.largeTitle).foregroundStyle(Color.muted).accessibilityHidden(true)
             Text(text).multilineTextAlignment(.center)
         }
@@ -385,11 +385,11 @@ struct PhotoCaptureView: View {
     }
 
     private var choose: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             // Runs outside Lilac: only the photo that is picked comes in, and no photo access is asked for.
-            PhotosPicker("Choose from Photos", selection: $picked, matching: .images).frame(minHeight: 44).disabled(working)
+            PhotosPicker("Choose from Photos", selection: $picked, matching: .images).frame(minHeight: Space.touch).disabled(working)
             Text("Photos you take here never go to the Photos app. One you choose from there stays there too.")
-                .font(.footnote).foregroundStyle(Color.muted).multilineTextAlignment(.center)
+                .font(.small).foregroundStyle(Color.muted).multilineTextAlignment(.center)
         }
     }
 
