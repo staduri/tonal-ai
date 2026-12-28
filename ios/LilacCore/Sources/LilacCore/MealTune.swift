@@ -70,7 +70,8 @@ public extension MealPlanner {
         /// nothing shrinks. A vegetable is never cut to make room.
         func limits(_ size: inout Portion, _ p: FoodPick) {
             let a = p.amount, role = role(p.food)
-            size.least = max(min(size.least, a), a / 2)
+            // Half and double land on the food's step, so three slices never become one and a half.
+            size.least = max(min(size.least, a), (a / 2 / size.step).rounded(.up) * size.step)
             size.most = min(max(size.most, a), a * 2)
             if role == .vegetable || !over { size.least = a }
             if over, !(role == .protein && short) { size.most = a }

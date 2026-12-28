@@ -39,6 +39,16 @@ private func applied(_ meal: Meal, _ t: MealTune) -> Meal {
         #expect(t.goal == target * 0.25)
     }
 
+    @Test(arguments: [1500.0, 1800]) func oddCountsStayWholeWhenCut(_ kcal: Double) throws {
+        let bread = item("Bread", 5, "slice", kcal: 80, protein: 3, carbs: 14, fat: 1, per: 1)
+        for pb in [30.0, 40, 50] {
+            let meal = Meal(slot: .breakfast, items: [bread, item("Peanut butter", pb, kcal: 588, protein: 25, carbs: 20, fat: 50)])
+            let t = try tuned(meal, Macros(kcal: kcal, protein: kcal * 0.2 / 4, carbs: kcal * 0.5 / 4, fat: kcal * 0.3 / 9))
+            let n = try #require(t.amounts[bread.id])
+            #expect(n == n.rounded())
+        }
+    }
+
     @Test func tuneNeverSwapsOrAddsFoods() throws {
         let meal = Meal(slot: .lunch, items: [rice, chicken, yogurt])
         let after = applied(meal, try tuned(meal))
