@@ -14,17 +14,18 @@ struct MealsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     DayStrip(day: $day)
-                    if day > store.today { Text("Planned").font(.subheadline).foregroundStyle(Color.muted) }
-                    Card { MacroBars(eaten: day > store.today ? record.planned : record.eaten, target: store.profile.target) }
+                    if day > store.today { Text("Planned").font(.small).foregroundStyle(Color.muted) }
+                    Card { MacroBars(eaten: day > store.today ? record.planned : record.eaten, target: store.profile.target, leads: true) }
                     ForEach(record.meals) { MealSection(day: day, meal: $0) }
                     extrasSection
                 }
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 32)
+                .padding(Space.edge)
+                .glow()
             }
             .background(Color.canvas)
-            .navigationTitle(day == store.today ? "Meals" : day.long)
+            .navigationTitle(day == store.today ? "Meals" : day.long).navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if day != store.today { ToolbarItem(placement: .topBarLeading) { Button("Today") { day = store.today } } }
                 ToolbarItem(placement: .topBarTrailing) { NavigationLink { UsualsView() } label: { Label("Your usuals", systemImage: "repeat") } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Bring in a Nuven meal", systemImage: "square.and.arrow.down") { importing = true }
@@ -37,21 +38,21 @@ struct MealsView: View {
     }
 
     private var extrasSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Extras")
             if !record.extras.isEmpty {
                 Card {
                     VStack(spacing: 0) {
                         ForEach(record.extras) { e in
                             HStack {
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 0) {
                                     Text(e.name)
-                                    Text([e.amount, e.estimated ? "estimate" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+                                    Text([e.amount, e.estimated ? "estimate" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.small).foregroundStyle(Color.muted)
                                 }
                                 Spacer()
-                                Text(kcal(e.macros.kcal)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted)
+                                Text(kcal(e.macros.kcal)).font(.small.monospacedDigit()).foregroundStyle(Color.muted)
                                 Button("Remove \(e.name)", systemImage: "xmark") { store.edit(day) { $0.extras.removeAll { $0.id == e.id } } }
-                                    .labelStyle(.iconOnly).font(.footnote).foregroundStyle(Color.muted).frame(width: 36, height: 44)
+                                    .labelStyle(.iconOnly).font(.small).foregroundStyle(Color.muted).frame(width: Space.touch, height: Space.touch)
                             }
                             .frame(minHeight: 48)
                         }
@@ -81,15 +82,15 @@ struct MealSection: View {
     private var isUsual: Bool { usual.map { meal.samePlan(as: $0) } ?? false }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 SectionTitle(meal.title ?? meal.slot.name)
                 if !meal.items.isEmpty {
-                    Text(kcal(meal.isSettled || meal.hasAnyCheck ? meal.eaten.kcal : meal.planned.kcal)).font(.subheadline).foregroundStyle(Color.muted)
+                    Text(kcal(meal.isSettled || meal.hasAnyCheck ? meal.eaten.kcal : meal.planned.kcal)).font(.small).foregroundStyle(Color.muted)
                 }
                 Spacer()
                 if !meal.isSettled, day <= store.today {
-                    Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.font(.subheadline.weight(.semibold))
+                    Button("Ate all") { store.edit(day) { $0.eatAll(meal.slot) } }.font(.strong).frame(minHeight: Space.touch)
                 }
                 Menu {
                     Button("Add an ingredient", systemImage: "plus") { adding = true }
@@ -109,17 +110,17 @@ struct MealSection: View {
                             store.edit(day) { $0.update(meal.slot) { $0.items.removeAll { $0.id == item.id } } }
                         }
                     }
-                } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36) }
+                } label: { Image(systemName: "ellipsis").frame(width: Space.touch, height: Space.touch) }
                     .accessibilityLabel("\(meal.slot.name) options")
             }
             if meal.items.isEmpty {
                 Button("Add an ingredient", systemImage: "plus") { adding = true }.buttonStyle(SoftButton())
             } else {
                 Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
-                if meal.skipped { Text("Skipped").font(.footnote).foregroundStyle(Color.muted) }
+                if meal.skipped { Text("Skipped").font(.small).foregroundStyle(Color.muted) }
                 // Without a usual, tomorrow starts blank again, so say so in plain sight.
                 else if usual?.items.isEmpty ?? true {
-                    Button("Make this my usual \(meal.slot.name.lowercased())", systemImage: "repeat", action: makeUsual).font(.subheadline.weight(.semibold))
+                    Button("Make this my usual \(meal.slot.name.lowercased())", systemImage: "repeat", action: makeUsual).font(.strong).frame(minHeight: Space.touch)
                 }
             }
         }
@@ -172,13 +173,13 @@ struct DayStrip: View {
             arrow("chevron.left", -7, "Previous week")
             ForEach(day.week) { d in
                 Button { day = d } label: {
-                    VStack(spacing: 4) {
-                        Text(d.weekday.short.prefix(1)).font(.caption2).foregroundStyle(d == day ? Color.onLavender : Color.muted)
-                        Text("\(d.day)").font(.subheadline.weight(d == store.today ? .bold : .regular))
+                    VStack(spacing: 8) {
+                        Text(d.weekday.short.prefix(1)).font(.small).foregroundStyle(d == day ? Color.onLavender : Color.muted)
+                        Text("\(d.day)").font(.body.weight(d == store.today ? .bold : .regular))
                             .foregroundStyle(d == day ? Color.onLavender : d == store.today ? Color.lavender : Color.ink)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(d == day ? Color.lavender : .clear, in: .rect(cornerRadius: 12))
+                    .frame(maxWidth: .infinity, minHeight: Space.touch)
+                    .background(d == day ? Color.lavender : .clear, in: .rect(cornerRadius: 16))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -190,7 +191,7 @@ struct DayStrip: View {
     }
 
     private func arrow(_ symbol: String, _ step: Int, _ label: String) -> some View {
-        Button { day = day.adding(step) } label: { Image(systemName: symbol).font(.footnote).frame(width: 26, height: 50).contentShape(.rect) }
+        Button { day = day.adding(step) } label: { Image(systemName: symbol).font(.small).frame(width: 32, height: Space.touch).contentShape(.rect) }
             .accessibilityLabel(label)
     }
 }
@@ -230,7 +231,7 @@ struct ExtrasSheet: View {
                 if !found.isEmpty {
                     Section("Check the estimate") {
                         ForEach($found) { $e in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Text(e.name)
                                     Spacer()
@@ -241,7 +242,7 @@ struct ExtrasSheet: View {
                                     })).multilineTextAlignment(.trailing).frame(width: 70)
                                     Text("kcal").foregroundStyle(Color.muted)
                                 }
-                                Text("\(e.amount)  P \(Int(e.macros.protein))  C \(Int(e.macros.carbs))  F \(Int(e.macros.fat))").font(.footnote).foregroundStyle(Color.muted)
+                                Text("\(e.amount)  P \(Int(e.macros.protein))  C \(Int(e.macros.carbs))  F \(Int(e.macros.fat))").font(.small).foregroundStyle(Color.muted)
                             }
                         }
                         .onDelete { found.remove(atOffsets: $0) }
@@ -277,6 +278,7 @@ struct ExtrasSheet: View {
                 dismiss()
             }
         }
+        .interactiveDismissDisabled(!found.isEmpty)
         .onAppear { typing = store.recentExtras.isEmpty && path.isEmpty }
     }
 

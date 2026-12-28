@@ -300,10 +300,10 @@ private struct LabelPage: View {
 struct PhotoStrip: View {
     var photos: [Data]
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
                 if let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 10)).accessibilityLabel("Photo \(i + 1)")
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 8)).accessibilityLabel("Photo \(i + 1)")
                 }
             }
         }
@@ -366,7 +366,7 @@ struct FoodForm: View {
     var body: some View {
         let _ = store.connectionsVersion
         Form {
-            if let note { Text(note).font(.footnote).foregroundStyle(Color.muted) }
+            if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
             TextField("Name", text: $draft.name)
             Picker("Measured in", selection: $draft.unit) { Text("grams").tag("g"); Text("pieces").tag("pc"); Text("ml").tag("ml") }
             Section {
@@ -423,6 +423,7 @@ private struct AmountPage: View {
     var food: Food
     var add: (Double) -> Void
     @State private var value: Double?
+    @FocusState private var typing: Bool
 
     init(food: Food, add: @escaping (Double) -> Void) {
         self.food = food
@@ -432,13 +433,14 @@ private struct AmountPage: View {
 
     var body: some View {
         Form {
-            OptionalNumber(title: "Amount", unit: food.unit, value: $value)
+            OptionalNumber(title: "Amount", unit: food.unit, value: $value).focused($typing)
             if let value { LabeledContent(food.estimated == true ? "Calories, estimated" : "Calories", value: kcal(food.macros(for: value).kcal)) }
         }
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle(food.name).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Add") { if let value { add(value) } }.disabled((value ?? 0) <= 0) }
+        .safeAreaInset(edge: .bottom) {
+            Button("Add") { if let value { add(value) } }.buttonStyle(FilledButton()).disabled((value ?? 0) <= 0).padding(Space.edge)
         }
+        .onAppear { typing = true }
     }
 }

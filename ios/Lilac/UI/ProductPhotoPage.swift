@@ -268,17 +268,17 @@ private struct MatchRow: View {
     private var detail: String { [match.brand, match.size, match.hasCalories ? "" : "needs a label photo"].filter { !$0.isEmpty }.joined(separator: ", ") }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             AsyncImage(url: match.picture) { $0.resizable().scaledToFit() } placeholder: {
                 Image(systemName: "shippingbox").foregroundStyle(Color.muted)
             }
             .frame(width: 56, height: 56)
-            .background(Color.lavenderSoft, in: .rect(cornerRadius: 10))
-            .clipShape(.rect(cornerRadius: 10))
+            .background(Color.lavenderSoft, in: .rect(cornerRadius: 8))
+            .clipShape(.rect(cornerRadius: 8))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(match.name)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                if !detail.isEmpty { Text(detail).font(.small).foregroundStyle(Color.muted) }
             }
             Spacer(minLength: 0)
         }
