@@ -1,0 +1,36 @@
+== big
+Test Case '-[LilacTour.Tour testTabs]' passed (57.138 seconds).
+Test Case '-[LilacTour.Tour testTodaySheets]' passed (46.577 seconds).
+Test Case '-[LilacTour.Tour testWeekSheets]' passed (26.513 seconds).
+Test Case '-[LilacTour.Tour testWelcome]' passed (8.058 seconds).
+** TEST EXECUTE SUCCEEDED **
+== dark-rest
+Test Case '-[LilacTour.Tour testHours]' passed (33.845 seconds).
+Test Case '-[LilacTour.Tour testMeasurements]' passed (20.659 seconds).
+Test Case '-[LilacTour.Tour testSetup]' passed (57.479 seconds).
+Test Case '-[LilacTour.Tour testTabs]' passed (51.345 seconds).
+Test Case '-[LilacTour.Tour testTodaySheets]' passed (57.635 seconds).
+Test Case '-[LilacTour.Tour testWeekSheets]' passed (36.009 seconds).
+Test Case '-[LilacTour.Tour testWelcome]' passed (7.832 seconds).
+** TEST EXECUTE SUCCEEDED **
+== dark-screens
+Test Case '-[LilacTour.Tour testMoreScreens]' passed (371.608 seconds).
+** TEST EXECUTE SUCCEEDED **
+== light-rest
+Test Case '-[LilacTour.Flows testFitAmountsThenUndo]' passed (31.505 seconds).
+Test Case '-[LilacTour.Flows testPickingFoodsTicksThemWithAnAmount]' passed (45.570 seconds).
+Test Case '-[LilacTour.Flows testPlanTheEmptyMealsThenUndo]' passed (15.848 seconds).
+Test Case '-[LilacTour.Flows testShoppingTicksStay]' passed (25.685 seconds).
+Test Case '-[LilacTour.LoseNothing testDoubleTapLogsOnlyTheMealAndUndoBringsItBack]' passed (18.523 seconds).
+Test Case '-[LilacTour.LoseNothing testRemovingSomethingDoneAsksFirst]' passed (20.847 seconds).
+Test Case '-[LilacTour.Tour testHours]' passed (22.430 seconds).
+Test Case '-[LilacTour.Tour testMeasurements]' passed (21.688 seconds).
+Test Case '-[LilacTour.Tour testSetup]' passed (61.268 seconds).
+Test Case '-[LilacTour.Tour testTabs]' passed (40.405 seconds).
+Test Case '-[LilacTour.Tour testTodaySheets]' passed (55.558 seconds).
+Test Case '-[LilacTour.Tour testWeekSheets]' passed (32.833 seconds).
+Test Case '-[LilacTour.Tour testWelcome]' passed (8.403 seconds).
+** TEST EXECUTE SUCCEEDED **
+== light-screens
+Test Case '-[LilacTour.Tour testMoreScreens]' passed (414.743 seconds).
+** TEST EXECUTE SUCCEEDED **
