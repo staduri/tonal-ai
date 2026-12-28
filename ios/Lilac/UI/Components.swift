@@ -1,18 +1,13 @@
 import LilacCore
 import SwiftUI
 
-enum Space {
-    static let edge: CGFloat = 20
-    static let gap: CGFloat = 16
-}
-
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: .rect(cornerRadius: 20))
+            .background(Color.card, in: .rect(cornerRadius: 24))
     }
 }
 
@@ -20,7 +15,7 @@ struct SectionTitle: View {
     var text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.title3.weight(.semibold)).fontDesign(.rounded).accessibilityAddTraits(.isHeader)
+        Text(text).font(.heading).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -28,11 +23,11 @@ struct FilledButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .font(.strong)
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: Space.touch)
             .foregroundStyle(Color.onLavender)
-            .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 14))
+            .background(Color.lavender.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4), in: .rect(cornerRadius: 16))
             .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
@@ -40,11 +35,11 @@ struct FilledButton: ButtonStyle {
 struct SoftButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .frame(minHeight: 50)
+            .font(.strong)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(minHeight: Space.touch)
             .foregroundStyle(Color.lavender)
-            .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 14))
+            .background(Color.lavenderSoft.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 16))
             .modifier(Pressed(isPressed: configuration.isPressed))
     }
 }
@@ -78,7 +73,7 @@ struct IngredientRow: View {
     var onAmount: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button {
                 store.edit(day) { d in
                     d.update(slot) { m in
@@ -88,12 +83,12 @@ struct IngredientRow: View {
                     }
                 }
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     CheckMark(on: item.isChecked)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(item.name).foregroundStyle(Color.ink)
                         Text(item.macrosUnknown == true ? "Calories unknown" : kcal(item.isChecked ? item.eatenMacros.kcal : item.macros.kcal) + (item.estimated == true ? ", estimate" : ""))
-                            .font(.footnote).foregroundStyle(Color.muted)
+                            .font(.small).foregroundStyle(Color.muted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -105,15 +100,15 @@ struct IngredientRow: View {
 
             Button(action: onAmount) {
                 Text(amount(item.eaten ?? item.quantity, item.unit))
-                    .font(.subheadline.monospacedDigit())
+                    .font(.small.monospacedDigit())
                     .foregroundStyle(item.eaten.map { $0 != item.quantity } ?? false ? Color.lavender : Color.muted)
-                    .frame(minWidth: 56, minHeight: 44, alignment: .trailing)
+                    .frame(minWidth: 56, minHeight: Space.touch, alignment: .trailing)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Change amount of \(item.name)")
         }
-        .frame(minHeight: 48)
+        .frame(minHeight: 56)
         .sensoryFeedback(.selection, trigger: item.isChecked)
     }
 }
@@ -129,7 +124,7 @@ struct IngredientList: View {
         VStack(spacing: 0) {
             ForEach(meal.items) { item in
                 IngredientRow(day: day, slot: meal.slot, item: item) { editing = item }
-                if item.id != meal.items.last?.id { Divider().padding(.leading, 40) }
+                if item.id != meal.items.last?.id { Divider() }
             }
         }
         .sheet(item: $editing) { item in
@@ -176,16 +171,16 @@ struct AmountSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                HStack(spacing: 20) {
-                    Button { value = max(0, value - step) } label: { Image(systemName: "minus").frame(width: 52, height: 52) }
+            VStack(spacing: 24) {
+                HStack(spacing: 16) {
+                    Button { value = max(0, value - step) } label: { Image(systemName: "minus").frame(width: Space.touch, height: Space.touch) }
                         .accessibilityLabel("Less")
                     DecimalField(title: "Amount", value: Binding(get: { value }, set: { value = $0 ?? .nan }))
                         .keyboardType(.decimalPad)
-                        .font(.system(size: 44, weight: .semibold, design: .rounded))
+                        .font(.hero)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 140)
-                    Button { value += step } label: { Image(systemName: "plus").frame(width: 52, height: 52) }
+                    Button { value += step } label: { Image(systemName: "plus").frame(width: Space.touch, height: Space.touch) }
                         .accessibilityLabel("More")
                 }
                 .buttonStyle(.bordered)
@@ -216,16 +211,18 @@ struct AmountSheet: View {
 struct MacroBars: View {
     var eaten: Macros
     var target: Macros
+    /// On Meals the calories are what the screen is about.
+    var leads = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Int(eaten.kcal.rounded()).formatted()).font(.system(.largeTitle, design: .rounded, weight: .semibold)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Int(eaten.kcal.rounded()).formatted()).font(leads ? .hero : .heading).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                 Text("of \(Int(target.kcal).formatted()) kcal").foregroundStyle(Color.muted)
                 Spacer()
-                Text(left).font(.subheadline).foregroundStyle(Color.muted)
+                Text(left).font(.small).foregroundStyle(Color.muted)
             }
-            bar(eaten.kcal, target.kcal, .lavender, height: 10)
+            bar(eaten.kcal, target.kcal, .lavender, height: 8)
             HStack(spacing: 16) {
                 macro("Protein", eaten.protein, target.protein, .lavender)
                 macro("Carbs", eaten.carbs, target.carbs, .honey)
@@ -241,10 +238,10 @@ struct MacroBars: View {
     }
 
     private func macro(_ name: String, _ value: Double, _ goal: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(name).font(.footnote).foregroundStyle(Color.muted)
-            bar(value, goal, color, height: 6)
-            Text("\(Int(value.rounded())) / \(Int(goal.rounded())) g").font(.footnote.monospacedDigit())
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name).font(.small).foregroundStyle(Color.muted)
+            bar(value, goal, color, height: 8)
+            Text("\(Int(value.rounded())) / \(Int(goal.rounded())) g").font(.small.monospacedDigit())
         }
         .accessibilityElement(children: .combine)
     }
@@ -303,7 +300,7 @@ struct OptionalNumber: View {
     @Binding var value: Double?
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
                 DecimalField(title: title, value: $value)
                     .multilineTextAlignment(.trailing)
                 Text(unit).foregroundStyle(Color.muted)
