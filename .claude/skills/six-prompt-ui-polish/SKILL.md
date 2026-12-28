@@ -1,9 +1,11 @@
 ---
 name: six-prompt-ui-polish
-description: Polish an existing screen with six ordered design prompts (hierarchy, 8-point grid, four-size type scale, full-bleed hero, layered glass, ambient light) and five spacing rules (one 8/16/24 scale, grouping, one 16 margin, equal card padding, 48-tall buttons) without changing its data or features. Use whenever a Lilac screen, sheet or flow is designed, restyled or reviewed, or someone asks to make a UI look better, modern or less flat, or to fix messy or uneven spacing.
+description: Design or clean up a mobile screen with one system for hierarchy, spacing, type, colour, buttons, cards, dark mode, motion and avoiding generic AI looks, plus six ordered polish prompts and five spacing rules, without changing its data or features. Use whenever a Lilac screen, sheet or flow is designed, restyled or reviewed, or someone asks to make a UI look better, modern, premium or less flat, or to fix spacing, type, colour, buttons, cards, dark mode or motion.
 ---
 
 # Six-Prompt UI Polish
+
+**Read [mobile-ui-design.md](mobile-ui-design.md) in this folder first, every time.** It is the owner's newest and widest set of rules. Where it differs from the prompts and rules below, it wins. Finish with its audit checklist.
 
 ## Use this instead of "make it modern"
 
@@ -117,10 +119,16 @@ description: Polish an existing screen with six ordered design prompts (hierarch
 
 # On Lilac
 
-Use both parts together. When you reach prompt 2, the spacing rules give the numbers: 8, 16 and 24.
+Use all three parts together. How they meet on Lilac:
+
+- **No hero, glass or ambient light (prompts 4 to 6).** Lilac has no photos, and "if there's no real image, there's no hero". A drawn sky with glass cards and a lavender tint is the purple-gradient look the avoid-list names.
+- **Spacing:** 8 inside a group, 16 at the margin and inside cards, 24 between groups. 4 only for tight gaps such as icon to label.
+- **Text:** `Font.hero`, `.heading`, body and `.small` in `ios/Lilac/UI/Style.swift`. They follow Dynamic Type. `.small` is for captions and details, never a paragraph.
+- **Lavender means "tap this".** Icons, dates and counts that do nothing are ink or grey. One filled button per screen.
 
 ## Learned on Lilac
 
-One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-after-pr.sh`) asks for this after every pull request. The prompts and rules above are the owner's words, so add here and leave those alone.
+One line each: what went wrong, then what to do. A hook (`.claude/hooks/skill-after-pr.sh`) asks for this after every pull request. The prompts, the rules and `mobile-ui-design.md` are the owner's words, so add here and leave those alone.
 
 - Before the first pass, Lilac's screens had about 40 different font settings, and gaps of 5, 7, 10, 14 and 18. List them with `grep -rhoE '\.font\([^)]*\)*' ios/Lilac/UI | sort | uniq -c` before prompts 2 and 3, and again after.
+- A drawn sky, glass cards and tinted tabs were built and thrown away unseen, because the prompts were applied without asking whether a real image existed. Ask that before prompt 4.
