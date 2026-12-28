@@ -272,11 +272,11 @@ private struct CreatorProgress: View {
     var step: CreatorDraft.Step
     private var number: Int { [.describe, .adjust, .options, .curate, .finish].firstIndex(of: step)! + 1 }
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(1...5, id: \.self) { n in Capsule().fill(n <= number ? Color.lavender : Color.lavenderSoft).frame(height: 5) }
+        HStack(spacing: 8) {
+            ForEach(1...5, id: \.self) { n in Capsule().fill(n <= number ? Color.lavender : Color.lavenderSoft).frame(height: 8) }
         }
         .animation(Motion.pop, value: number)
-        .padding(.horizontal, Space.edge).padding(.vertical, 10)
+        .padding(.horizontal, Space.edge).padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(number) of 5")
     }
@@ -291,8 +291,8 @@ private struct ResumedNote: View {
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
-    private var text: some View { Text("Picked up where you left off.").font(.footnote).foregroundStyle(Color.muted) }
-    private var button: some View { Button("Start over", action: startOver).font(.footnote).foregroundStyle(Color.lavender).frame(minHeight: 44) }
+    private var text: some View { Text("Picked up where you left off.").font(.small).foregroundStyle(Color.muted) }
+    private var button: some View { Button("Start over", action: startOver).font(.small).foregroundStyle(Color.lavender).frame(minHeight: Space.touch) }
 }
 
 private struct MovementNotice: View {
@@ -302,8 +302,8 @@ private struct MovementNotice: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text(text).font(.subheadline)
-                Button(connected ? "Try again" : "Connect Tonal", action: act).foregroundStyle(Color.lavender).frame(minHeight: 44)
+                Text(text).font(.body)
+                Button(connected ? "Try again" : "Connect Tonal", action: act).foregroundStyle(Color.lavender).frame(minHeight: Space.touch)
             }
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
@@ -314,14 +314,15 @@ private struct CreatorDone: View {
     var text: String
     var close: () -> Void
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 24) {
             Spacer()
             Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Color.lavender).accessibilityHidden(true).popIn()
-            Text(text).font(.title3).multilineTextAlignment(.center)
+            Text(text).font(.hero).multilineTextAlignment(.center)
             Spacer()
             Button("Done", action: close).buttonStyle(FilledButton())
         }
         .padding(Space.edge)
+        .glow()
     }
 }
 
@@ -356,10 +357,10 @@ struct Chip: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(on ? .semibold : .regular))
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
+            Text(title).font(.body.weight(on ? .semibold : .regular))
+                .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: Space.touch)
                 .foregroundStyle(on ? Color.onLavender : Color.ink)
-                .background(on ? Color.lavender : Color.card, in: .rect(cornerRadius: 22))
+                .background(on ? Color.lavender : Color.card, in: .rect(cornerRadius: 24))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -370,7 +371,7 @@ private struct ChipGroup<Content: View>: View {
     var title: String
     @ViewBuilder var chips: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle(title)
             ChipFlow { chips }
         }
@@ -389,18 +390,18 @@ private struct DescribeStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("What do you feel like doing?").font(.title2.weight(.semibold)).fontDesign(.rounded).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 24) {
+                Text("What do you feel like doing?").font(.hero).accessibilityAddTraits(.isHeader)
                 TextField("Say it in your own words", text: $text, axis: .vertical)
                     .lineLimit(3...8).focused($typing)
-                    .padding(14).background(Color.card, in: .rect(cornerRadius: 16))
+                    .padding(16).background(Color.card, in: .rect(cornerRadius: 16))
                     .onChange(of: text) { _, t in if t.count > 300 { text = String(t.prefix(300)) } }
                     .accessibilityLabel("Describe the workout")
-                if WorkoutWish.mentionsPain(text) { Text(WorkoutWish.painNote).font(.footnote).foregroundStyle(Color.muted) }
+                if WorkoutWish.mentionsPain(text) { Text(WorkoutWish.painNote).font(.small).foregroundStyle(Color.muted) }
                 ChipGroup(title: "Or start from one of these") {
                     ForEach(starters, id: \.self) { s in Chip(title: s, on: text == s) { text = s; typing = false } }
                 }
-                Button("Choose from Tonal instead", systemImage: "square.stack", action: browse).foregroundStyle(Color.lavender).frame(minHeight: 44)
+                Button("Choose from Tonal instead", systemImage: "square.stack", action: browse).foregroundStyle(Color.lavender).frame(minHeight: Space.touch)
             }
             .padding(Space.edge)
         }
@@ -423,7 +424,7 @@ private struct AdjustStep: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(wish.text.isEmpty ? "Nothing typed, so these are the usual choices. Change any of them." : "Read from your words. Change anything that's off.")
                     .foregroundStyle(Color.muted)
-                if WorkoutWish.mentionsPain(wish.text) { Text(WorkoutWish.painNote).font(.footnote).foregroundStyle(Color.muted) }
+                if WorkoutWish.mentionsPain(wish.text) { Text(WorkoutWish.painNote).font(.small).foregroundStyle(Color.muted) }
                 ChipGroup(title: "Length") {
                     ForEach(lengths, id: \.self) { m in Chip(title: "\(m) min", on: wish.minutes == m) { wish.minutes = m } }
                 }
@@ -455,10 +456,10 @@ private struct AdjustStep: View {
             ForEach(Focus.allCases) { f in Chip(title: f.name, on: wish.target.focus == f) { wish.target = WorkoutTarget(f, style: wish.style) } }
             NavigationLink { MusclePicker(target: $wish.target) } label: {
                 Text(wish.target.focus == nil ? wish.target.title : "Any mix")
-                    .font(.subheadline.weight(wish.target.focus == nil ? .semibold : .regular))
-                    .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
+                    .font(.body.weight(wish.target.focus == nil ? .semibold : .regular))
+                    .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: Space.touch)
                     .foregroundStyle(wish.target.focus == nil ? Color.onLavender : Color.ink)
-                    .background(wish.target.focus == nil ? Color.lavender : Color.card, in: .rect(cornerRadius: 22))
+                    .background(wish.target.focus == nil ? Color.lavender : Color.card, in: .rect(cornerRadius: 24))
             }
             .buttonStyle(PopButton())
             .accessibilityHint("Pick muscles one by one")
@@ -476,8 +477,8 @@ private struct OptionsStep: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.gap) {
-                if isMaking { HStack(spacing: 12) { ProgressView(); Text("Putting three together").foregroundStyle(Color.muted) } }
-                if let note { Text(note).font(.footnote).foregroundStyle(Color.muted) }
+                if isMaking { HStack(spacing: 8) { ProgressView(); Text("Putting three together").foregroundStyle(Color.muted) } }
+                if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
                 ForEach(Array(options.enumerated()), id: \.element.id) { i, o in OptionCard(option: o) { pick(o) }.disabled(isMaking).popIn(i) }
                 if !options.isEmpty || !isMaking {
                     Button(options.isEmpty ? "Try again" : "Show me three others", action: again).buttonStyle(SoftButton()).disabled(isMaking)
@@ -496,17 +497,17 @@ private struct OptionCard: View {
         Button(action: pick) {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(option.title).font(.headline).foregroundStyle(Color.ink)
-                    Text("\(option.exercises.count) exercise\(option.exercises.count == 1 ? "" : "s"), \(option.exercises.map(\.sets).reduce(0, +)) sets").font(.subheadline).foregroundStyle(Color.lavender)
+                    Text(option.title).font(.strong).foregroundStyle(Color.ink)
+                    Text("\(option.exercises.count) exercise\(option.exercises.count == 1 ? "" : "s"), \(option.exercises.map(\.sets).reduce(0, +)) sets").font(.body).foregroundStyle(Color.lavender)
                     ForEach(option.exercises.prefix(4)) { e in
                         HStack(alignment: .firstTextBaseline) {
                             Text(e.name).foregroundStyle(Color.ink)
                             Spacer(minLength: 8)
                             Text(e.prescription).monospacedDigit().foregroundStyle(Color.muted)
                         }
-                        .font(.subheadline)
+                        .font(.body)
                     }
-                    if option.exercises.count > 4 { Text("and \(option.exercises.count - 4) more").font(.footnote).foregroundStyle(Color.muted) }
+                    if option.exercises.count > 4 { Text("and \(option.exercises.count - 4) more").font(.small).foregroundStyle(Color.muted) }
                 }
                 .multilineTextAlignment(.leading)
             }
@@ -564,7 +565,7 @@ private struct CurateStep: View {
                     NavigationLink(value: e.id) { ExerciseLine(pick: e, group: groups[e.id]) }
                     Menu {
                         ExerciseActions(exercises: workout.exercises, id: e.id) { swapping = e }
-                    } label: { Image(systemName: "ellipsis").frame(width: 36, height: 44).contentShape(.rect) }
+                    } label: { Image(systemName: "ellipsis").frame(width: Space.touch, height: Space.touch).contentShape(.rect) }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Swap, move or group \(e.name)")
                 }
@@ -587,25 +588,25 @@ private struct CurateStep: View {
     }
 
     private var bar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if WorkoutWish.mentionsPain(change) { Text(WorkoutWish.painNote).font(.footnote).foregroundStyle(Color.muted) }
-            if let note { Text(note).font(.footnote).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true) }
-            if revising != nil { HStack(spacing: 10) { ProgressView(); Text("Changing it").font(.footnote).foregroundStyle(Color.muted) } }
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            if WorkoutWish.mentionsPain(change) { Text(WorkoutWish.painNote).font(.small).foregroundStyle(Color.muted) }
+            if let note { Text(note).font(.small).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true) }
+            if revising != nil { HStack(spacing: 8) { ProgressView(); Text("Changing it").font(.small).foregroundStyle(Color.muted) } }
+            HStack(spacing: 8) {
                 TextField("Change it, like \"less shoulder\"", text: $change)
                     .focused($typing).submitLabel(.send).onSubmit(revise)
-                    .padding(.horizontal, 14).frame(minHeight: 44).background(Color.card, in: .rect(cornerRadius: 14))
+                    .padding(.horizontal, 16).frame(minHeight: Space.touch).background(Color.card, in: .rect(cornerRadius: 16))
                     .accessibilityLabel("Describe a change")
                 if draft.workout?.canUndo == true {
-                    Button("Undo", systemImage: "arrow.uturn.backward") { draft.workout?.undo(); note = nil }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    Button("Undo", systemImage: "arrow.uturn.backward") { draft.workout?.undo(); note = nil }.labelStyle(.iconOnly).frame(width: Space.touch, height: Space.touch)
                 }
-                Button("Change", systemImage: "arrow.up.circle.fill", action: revise).labelStyle(.iconOnly).font(.title2).frame(width: 44, height: 44)
+                Button("Change", systemImage: "arrow.up.circle.fill", action: revise).labelStyle(.iconOnly).font(.heading).frame(width: Space.touch, height: Space.touch)
                     .disabled(change.trimmingCharacters(in: .whitespaces).isEmpty || revising != nil || list.isEmpty || movements.isEmpty)
             }
             .foregroundStyle(Color.lavender)
             if !typing { Button("Next", action: next).buttonStyle(FilledButton()).disabled(list.isEmpty || revising != nil) }
         }
-        .padding(.horizontal, Space.edge).padding(.vertical, 12)
+        .padding(.horizontal, Space.edge).padding(.vertical, 16)
         .background(Color.canvas)
     }
 
@@ -651,9 +652,9 @@ private struct SwapSheet: View {
                 Section {
                     ForEach(options) { m in
                         Button { swap(m); dismiss() } label: {
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 Text(m.name).foregroundStyle(Color.ink)
-                                Text((m.muscleGroups + (m.onMachine ? [] : ["no cables"])).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.muted)
+                                Text((m.muscleGroups + (m.onMachine ? [] : ["no cables"])).joined(separator: ", ")).font(.small).foregroundStyle(Color.muted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }
@@ -700,7 +701,7 @@ private struct FinishStep: View {
         List {
             if let edit = draft.edit {
                 Section {
-                    Text(edit.name.isEmpty ? edit.target.title : edit.name).font(.headline)
+                    Text(edit.name.isEmpty ? edit.target.title : edit.name).font(.strong)
                     Text("\(edit.exercises.count) exercise\(edit.exercises.count == 1 ? "" : "s"), planned for \(edit.minutes) min").foregroundStyle(Color.muted)
                 }
                 Section {
@@ -722,7 +723,7 @@ private struct FinishStep: View {
             VStack(spacing: 8) {
                 if TonalService.shared.isConnected {
                     Button(isSending ? "Sending" : isUnsettled ? "Send to Tonal again" : "Send to Tonal") { send() }.buttonStyle(FilledButton()).disabled(isSending || draft.edit == nil)
-                    if isSending { Text("You can close this. It keeps going.").font(.footnote).foregroundStyle(Color.muted) }
+                    if isSending { Text("You can close this. It keeps going.").font(.small).foregroundStyle(Color.muted) }
                 } else {
                     Button("Connect Tonal to send it", action: connect).buttonStyle(FilledButton())
                 }

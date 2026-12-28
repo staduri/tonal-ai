@@ -114,9 +114,9 @@ private struct TonalRow: View {
     var title: String
     var detail: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title).foregroundStyle(Color.ink)
-            if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+            if !detail.isEmpty { Text(detail).font(.small).foregroundStyle(Color.muted) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -200,7 +200,7 @@ struct TonalWorkoutPage: View {
         List {
             if let detail {
                 Section {
-                    Text(detail.title).font(.headline)
+                    Text(detail.title).font(.strong)
                     if !Self.summary(detail).isEmpty { Text(Self.summary(detail)).foregroundStyle(Color.muted) }
                 }
                 Section {
@@ -299,9 +299,9 @@ struct ProgramView: View {
         List {
             if let program {
                 Section {
-                    Text(program.name).font(.headline)
+                    Text(program.name).font(.strong)
                     if !Self.summary(program).isEmpty { Text(Self.summary(program)).foregroundStyle(Color.muted) }
-                    if let about = program.about { Text(about).font(.subheadline) }
+                    if let about = program.about { Text(about).font(.body) }
                 }
             }
             follow
@@ -344,7 +344,7 @@ struct ProgramView: View {
         let slots = p.slots, from = isFollowed ? store.followedProgram?.started ?? start : start
         if slots.isEmpty { Text("Tonal doesn't say which days this program's workouts are for, so Lilac can't place them.").foregroundStyle(Color.muted) }
         let missing = p.sessions.count - slots.count
-        if missing > 0, !slots.isEmpty { Text("\(missing) workout\(missing == 1 ? " has" : "s have") no day on Tonal and can't be placed.").font(.footnote).foregroundStyle(Color.muted) }
+        if missing > 0, !slots.isEmpty { Text("\(missing) workout\(missing == 1 ? " has" : "s have") no day on Tonal and can't be placed.").font(.small).foregroundStyle(Color.muted) }
         ForEach(Dictionary(grouping: slots, by: \.week).sorted { $0.key < $1.key }, id: \.key) { week, slots in
             Section("Week \(week)") {
                 ForEach(slots, id: \.self) { s in
