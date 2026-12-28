@@ -25,7 +25,10 @@ final class Database {
     deinit { sqlite3_close(db) }
 
     static var defaultURL: URL {
-        URL.applicationSupportDirectory.appending(path: "Lilac/lilac.sqlite")
+        #if DEBUG
+        if Demo.isOn { return Demo.url }
+        #endif
+        return URL.applicationSupportDirectory.appending(path: "Lilac/lilac.sqlite")
     }
 
     /// Moves an unreadable database out of the way, kept under a dated name, so a backup can be restored.

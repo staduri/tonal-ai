@@ -26,7 +26,7 @@ final class AppStore {
     private(set) var readiness: [String: Int] = [:]
     var sources = SourceStatus()
     @ObservationIgnored var sourceCheck = 0
-    private(set) var now = Date.now
+    private(set) var now = AppStore.clock
     private var later: [String: Set<String>] = [:]
 
     /// Shown once in an alert: a save that failed must never pass silently.
@@ -40,7 +40,20 @@ final class AppStore {
     var today: DayKey { DayKey(now) }
     var minute: Int { now.minuteOfDay() }
 
-    private init() { open() }
+    private static var clock: Date {
+        #if DEBUG
+        Demo.now
+        #else
+        .now
+        #endif
+    }
+
+    private init() {
+        open()
+        #if DEBUG
+        if Demo.isOn { try? restore(Demo.archive) }
+        #endif
+    }
 
     /// False while the saved data can't be read. Nothing is written and nothing is backed up until it can.
     private(set) var isOpen = false
@@ -297,7 +310,7 @@ final class AppStore {
 
     /// Moves the clock and starts the new day when midnight has passed.
     func tick() {
-        now = .now
+        now = Self.clock
         fillDays()
     }
 

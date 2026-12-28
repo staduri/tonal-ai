@@ -353,6 +353,23 @@ private struct NuvenMealSheet: View {
     @State private var items: [MealItem] = []
     @State private var note: String?
     @State private var busy = false
+    @State private var replacing = false
+    @State private var firstDay: DayKey?
+
+    private var isLogged: Bool { store.day(day).meal(slot)?.hasAnyCheck == true }
+    /// Always reaches the day Nuven planned it for, however far off that is.
+    private var days: ClosedRange<Date> {
+        let own = firstDay ?? day
+        return min(own, store.today).date(minute: 0)...max(own, store.today.adding(13)).date(minute: 1439)
+    }
+
+    private func use() {
+        store.edit(day) { d in
+            d.update(slot) { $0 = Meal(slot: slot, title: meal.name, items: items) }
+        }
+        dismiss()
+        done()
+    }
 
     var body: some View {
         NavigationStack {
@@ -360,7 +377,7 @@ private struct NuvenMealSheet: View {
                 if let recipe {
                     Section {
                         Picker("Meal", selection: $slot) { ForEach(MealSlot.allCases) { Text($0.name).tag($0) } }
-                        LabeledContent("Day", value: day.long)
+                        DatePicker("Day", selection: Binding(get: { day.date(minute: 720) }, set: { day = DayKey($0) }), in: days, displayedComponents: .date)
                         Stepper("Recipe serves \(servings)", value: $servings, in: 1...20)
                     } footer: {
                         Text(recipe.servings == nil ? "Nuven doesn't know how many this serves, so check that number." : "Amounts below are for one person.")
@@ -378,18 +395,16 @@ private struct NuvenMealSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Use for \(slot.name.lowercased())") {
-                        store.edit(day) { d in
-                            d.update(slot) { $0 = Meal(slot: slot, title: meal.name, items: items) }
-                        }
-                        dismiss()
-                        done()
-                    }
-                    .disabled(items.isEmpty || busy)
+                    Button("Use for \(slot.name.lowercased())") { if isLogged { replacing = true } else { use() } }
+                        .disabled(items.isEmpty || busy)
                 }
             }
+            .confirmationDialog("Replace what you logged for \(slot.name.lowercased())?", isPresented: $replacing, titleVisibility: .visible) {
+                Button("Replace \(slot.name.lowercased())", role: .destructive, action: use)
+            } message: { Text("The foods you ticked on \(day.long) are taken off.") }
         }
         .task {
+            firstDay = day
             slot = meal.slot ?? .dinner
             do {
                 let r = try await NuvenService.shared.recipe(meal.recipeID)

@@ -20,6 +20,8 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - `.task` on an empty `Group` never runs. An alert on the root view may stay hidden under a sheet. Pushing a page fires `onDisappear`, so don't cancel work there.
 
 
+- When a card is replaced by another with its button in the same place, ignore taps for a moment and offer Undo.
+
 ## Data
 - Days before the first saved day are not missed days. Summaries use saved days only.
 - Never write or back up until the database has opened. An empty store must not replace a good backup.
@@ -32,6 +34,8 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - Copy-before-overwrite needs a new file each time. One fixed name loses the original on the second go.
 - Two editors for one thing (creator draft, day's screen): keep what was last placed, and compare before writing.
 - Undoing a plan change adds back only what it took. Rebuilding the day from the template erased a ticked walk.
+- An undo keeps the record as it was and as it became, and does nothing once a sync has changed it.
+- Before a write that replaces a whole meal or removes an activity, check whether it was already logged, and ask.
 
 
 ## Services
@@ -40,6 +44,7 @@ Read this before changing or testing the iOS app. Add to it in the same PR as th
 - An API key inside an app can always be extracted. Keys are typed on the phone and kept in the Keychain.
 
 ## Building and testing
+- `-demo -demoMinute 765` opens a debug build with made-up data at 12:45, in a throwaway database. `LilacTour` taps through it and saves a picture of each screen: `TEST_RUNNER_SHOTS=<folder> xcodebuild test -scheme Lilac -destination 'id=<simulator>'`. Add new screens to it.
 - Run `xcodegen generate` in `ios/` after adding a file; the project file isn't in git.
 - `TARGETED_DEVICE_FAMILY` must be "1" on both targets, or the upload fails for a portrait-only app.
 - `NSHealthUpdateUsageDescription` is required because of the HealthKit entitlement, even though Lilac only reads. A valid signature and export do not catch this; only the upload does (error 90683).

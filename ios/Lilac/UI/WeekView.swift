@@ -281,6 +281,7 @@ private struct ActivityEditor: View {
     var send: () -> Void
     @State private var choosing: SavedWorkout?
     @State private var goingBack = false
+    @State private var removing = false
 
     private var isUnsettled: Bool { activity.isUnsettled }
     private var isHandMade: Bool { activity.workout?.custom == true }
@@ -296,6 +297,15 @@ private struct ActivityEditor: View {
 
     private var lost: String {
         "The workout you made is taken off this day." + (activity.isOnTonal ? " The copy on your Tonal stays there." : "")
+    }
+
+    /// Nil when it was only planned, and adding it again takes two taps.
+    private var removalLoses: String? {
+        if activity.status == .done {
+            let synced = activity.completion.map { $0.source != .manual } ?? false
+            return synced ? "It's taken off this day, and its recording won't come back to Lilac." : "What you logged is taken off this day."
+        }
+        return isHandMade ? lost : nil
     }
 
     private func use(_ w: SavedWorkout) {
@@ -372,7 +382,10 @@ private struct ActivityEditor: View {
                     ForEach(day.week.filter { $0 != day && ($0 >= DayKey(.now) || day < DayKey(.now)) }) { d in Button(d.long) { move(d) } }
                 }
                 Spacer()
-                Button("Remove", role: .destructive, action: remove)
+                Button("Remove", role: .destructive) { if removalLoses == nil { remove() } else { removing = true } }
+                    .confirmationDialog("Remove \(activity.title)?", isPresented: $removing, titleVisibility: .visible) {
+                        Button("Remove", role: .destructive, action: remove)
+                    } message: { Text(removalLoses ?? "") }
             }
             .buttonStyle(.borderless)
         } header: { Label(activity.kind == .other ? activity.title : activity.kind.name, systemImage: activity.kind.symbol) }

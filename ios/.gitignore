@@ -3,3 +3,5 @@ Lilac.xcodeproj/
 DerivedData/
 *.xcuserstate
 import/
+build/
+shots/

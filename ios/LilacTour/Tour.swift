@@ -1,0 +1,124 @@
+import XCTest
+
+/// Pictures go to the folder in TEST_RUNNER_SHOTS, one PNG per screen.
+@MainActor
+class TourCase: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() async throws { continueAfterFailure = true }
+
+    func launch(minute: Int = 765, demo: Bool = true) {
+        app = XCUIApplication()
+        app.launchArguments = (demo ? ["-demo", "-demoMinute", "\(minute)"] : []) + ["-notifications.noticeHidden", "YES"]
+        app.launch()
+    }
+
+    func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.8)
+        guard let dir = ProcessInfo.processInfo.environment["SHOTS"] else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appending(path: name + ".png"))
+    }
+
+    @discardableResult
+    func tap(_ label: String, wait: Double = 4) -> Bool {
+        let b = app.buttons[label].firstMatch
+        guard b.waitForExistence(timeout: wait) else { XCTFail("No button \(label)"); return false }
+        b.tap()
+        return true
+    }
+
+    func tapStarting(_ prefix: String) {
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        guard b.waitForExistence(timeout: 4) else { return XCTFail("No button starting \(prefix)") }
+        b.tap()
+    }
+
+    func tab(_ name: String) { app.tabBars.buttons[name].firstMatch.tap() }
+
+    func closeSheet() {
+        for label in ["Cancel", "Done", "Close"] where app.navigationBars.buttons[label].firstMatch.exists {
+            app.navigationBars.buttons[label].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            return
+        }
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+}
+
+final class Tour: TourCase {
+    func testTabs() {
+        launch()
+        shot("today"); app.swipeUp(); shot("today-2")
+        tab("Week"); shot("week")
+        tab("Meals"); shot("meals"); app.swipeUp(); shot("meals-2")
+        tab("Progress"); shot("progress"); app.swipeUp(); shot("progress-2"); app.swipeUp(); shot("progress-3")
+        tab("Trends"); shot("trends"); app.swipeUp(); shot("trends-2")
+    }
+
+    func testTodaySheets() {
+        launch()
+        tapStarting("Dinner"); shot("meal-sheet"); closeSheet()
+        tap("Settings"); shot("settings"); closeSheet()
+        tap("Add extra"); shot("extras"); closeSheet()
+        tap("History"); shot("history")
+        launch(minute: 1290)
+        shot("today-evening")
+        if app.buttons["Close out today"].waitForExistence(timeout: 2) { tap("Close out today"); shot("close-out") }
+    }
+
+    func testWeekSheets() {
+        launch()
+        tab("Week")
+        tap("Saved workouts"); shot("workouts"); closeSheet()
+        tap("Shopping list"); shot("shopping"); closeSheet()
+        tap("Your usuals"); shot("usuals")
+    }
+
+    func testMeasurements() {
+        launch()
+        tab("Progress")
+        tap("Add measurements"); shot("measure"); closeSheet()
+    }
+
+    func testWelcome() {
+        launch(demo: false)
+        shot("welcome")
+    }
+}
+
+/// Taps that could lose something already logged.
+final class LoseNothing: TourCase {
+    func testDoubleTapLogsOnlyTheMealAndUndoBringsItBack() {
+        launch()
+        let ate = app.buttons["Ate all of it"]
+        XCTAssert(ate.waitForExistence(timeout: 5))
+        ate.doubleTap()
+        XCTAssert(app.staticTexts["Lunch logged"].waitForExistence(timeout: 2))
+        shot("undo")
+        XCTAssertFalse(app.staticTexts["Run done"].exists, "The second tap logged the run too")
+        XCTAssert(app.buttons["Done"].firstMatch.exists, "The run should still be waiting")
+        tap("Undo, Lunch logged")
+        XCTAssert(ate.waitForExistence(timeout: 3), "Undo should bring lunch back")
+        // After the pause a real tap must work.
+        Thread.sleep(forTimeInterval: 1)
+        ate.tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Run done"].waitForExistence(timeout: 2))
+    }
+
+    func testRemovingSomethingDoneAsksFirst() {
+        launch()
+        tab("Week")
+        tapStarting(Date.now.formatted(.dateTime.weekday(.abbreviated)))
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssert(remove.waitForExistence(timeout: 4))
+        if !remove.isHittable { app.swipeUp() }
+        shot("edit-day")
+        remove.tap()
+        XCTAssert(app.staticTexts["What you logged is taken off this day."].waitForExistence(timeout: 3))
+        shot("remove-asks")
+    }
+}

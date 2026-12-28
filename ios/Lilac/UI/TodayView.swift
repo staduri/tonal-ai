@@ -312,6 +312,9 @@ struct NextUpCard: View {
     var open: (MealSlot) -> Void
     var present: (TodayView.Sheet) -> Void
     @State private var checking = false
+    @State private var step: CardStep?
+    /// The card that has been on screen long enough to be meant. Nil until the first one is.
+    @State private var settledKey: String?
 
     @Environment(\.accessibilityReduceMotion) private var still
     private var text: NextUpText { NextUpText(next, day: day, schedule: store.schedule) }
@@ -321,8 +324,59 @@ struct NextUpCard: View {
     }
 
     var body: some View {
-        // A new card for each new thing to do; ticking one ingredient keeps the card where it is.
-        ZStack { card.id(next.key).transition(.card(still: still)) }.animation(still ? .default : Motion.pop, value: next)
+        VStack(alignment: .leading, spacing: 8) {
+            // A new card for each new thing to do; ticking one ingredient keeps the card where it is.
+            ZStack { card.id(next.key).transition(.card(still: still)) }
+                // The next card's button lands under the same finger, so the second half of a double tap must not press it.
+                .allowsHitTesting(settledKey == nil || settledKey == next.key)
+            if let step, step.canUndo(in: store.day(step.day)) { undoRow(step).transition(.opacity) }
+        }
+        .animation(still ? .default : Motion.pop, value: next)
+        .animation(.default, value: step)
+        .task(id: next.key) {
+            if settledKey != nil {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled else { return }
+            }
+            settledKey = next.key
+        }
+        .task(id: step?.id) {
+            guard step != nil, !UIAccessibility.isVoiceOverRunning else { return }
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            step = nil
+        }
+    }
+
+    private func undoRow(_ s: CardStep) -> some View {
+        HStack {
+            Text(s.text).foregroundStyle(Color.muted)
+            Spacer()
+            Button("Undo") {
+                store.edit(s.day) { s.undo(in: &$0) }
+                step = nil
+            }
+            .fontWeight(.semibold).foregroundStyle(Color.lavender).frame(minWidth: 48, minHeight: 48).contentShape(.rect)
+            .accessibilityLabel("Undo, \(s.text)")
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func log(_ slot: MealSlot, _ change: (inout DayRecord) -> Void) {
+        let old = store.day(day.day)
+        store.edit(day.day, change)
+        noted(CardStep(meal: slot, from: old, to: store.day(day.day)))
+    }
+
+    private func set(_ status: ActivityStatus, _ a: PlannedActivity) {
+        let old = store.day(day.day)
+        store.edit(day.day) { $0.setStatus(status, activity: a.id) }
+        noted(CardStep(activity: a.id, from: old, to: store.day(day.day)))
+    }
+
+    private func noted(_ s: CardStep?) {
+        step = s
+        if let s { AccessibilityNotification.Announcement("\(s.text). Undo is below the card.").post() }
     }
 
     private var card: some View {
@@ -370,13 +424,13 @@ struct NextUpCard: View {
         case .weighIn: buttons(checking ? "Checking Apple Health" : "I weighed in", action: weighedIn).disabled(checking)
         case .measure: buttons("Add measurements") { present(.measure) }
         case .meal(let slot):
-            buttons("Ate all of it", skip: { store.edit(day.day) { $0.update(slot) { $0.skipped = true } } }) { store.edit(day.day) { $0.eatAll(slot) } }
+            buttons("Ate all of it", skip: { log(slot) { $0.update(slot) { $0.skipped = true } } }) { log(slot) { $0.eatAll(slot) } }
         case .activity(let a, _):
             VStack(spacing: 10) {
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
                     Button("Build this workout on Tonal") { present(.build) }.buttonStyle(CardButton()).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                buttons("Done", skip: { store.edit(day.day) { $0.setStatus(.skipped, activity: a.id) } }) { store.edit(day.day) { $0.setStatus(.done, activity: a.id) } }
+                buttons("Done", skip: { set(.skipped, a) }) { set(.done, a) }
             }
         case .planNextWeek: buttons("Plan next week") { Router.shared.open(kind: Reminder.Kind.planWeek.rawValue) }
         case .closeDay: buttons("Close out today") { present(.closeOut) }
@@ -384,7 +438,7 @@ struct NextUpCard: View {
             Button("Already ate it") { open(slot) }.buttonStyle(CardButton())
         case .upcomingActivity(let a, _):
             HStack(spacing: 10) {
-                Button("Done early") { store.edit(day.day) { $0.setStatus(.done, activity: a.id) } }.buttonStyle(CardButton())
+                Button("Done early") { set(.done, a) }.buttonStyle(CardButton())
                 if a.kind == .strength, a.workout?.tonalID == nil, TonalService.shared.isConnected {
                     Button("Build on Tonal") { present(.build) }.buttonStyle(CardButton())
                 }
