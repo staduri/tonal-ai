@@ -132,7 +132,7 @@ struct WeekView: View {
             layout {
                 VStack(spacing: 0) {
                     Text(d.day.weekday.short).font(.small).lineLimit(1).foregroundStyle(d.day == store.today ? Color.ink : Color.muted)
-                    Text("\(d.day.day)").font(.heading).foregroundStyle(Color.ink)
+                    Text("\(d.day.day)").font(.heading).fontWeight(d.day == store.today ? .bold : .semibold).foregroundStyle(Color.ink)
                 }
                 .fixedSize().frame(width: textSize.isAccessibilitySize ? nil : dayWidth)
                 VStack(alignment: .leading, spacing: 8) {
@@ -152,8 +152,8 @@ struct WeekView: View {
             Image(systemName: "chevron.right").font(.small).foregroundStyle(Color.muted)
         }
         .padding(.vertical, 8)
-        // Today reaches a little past the text, so it reads as the row to look at.
-        .background { if d.day == store.today { RoundedRectangle(cornerRadius: 12).fill(Color.lavenderSoft).padding(.horizontal, -8) } }
+        // Today reaches a little past the text, so it reads as the row to look at. Neutral, because lavender means a tap or a tick.
+        .background { if d.day == store.today { RoundedRectangle(cornerRadius: 12).fill(Color.canvas).padding(.horizontal, -8) } }
         .contentShape(.rect)
     }
 

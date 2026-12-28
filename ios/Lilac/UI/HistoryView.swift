@@ -100,7 +100,7 @@ private struct HistoryCalendar: View {
         return Grid(horizontalSpacing: 0, verticalSpacing: 8) {
             GridRow {
                 ForEach(Weekday.allCases) { d in
-                    Text(d.short.prefix(1)).font(.small).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(d.short.prefix(1)).font(.small).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .frame(maxWidth: .infinity).accessibilityHidden(true)
                 }
             }
@@ -125,13 +125,14 @@ private struct HistoryCalendar: View {
     }
 
     private func number(_ d: DayKey) -> some View {
-        Text("\(d.day)").font(.body.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5).frame(minHeight: 32)
+        // Seven to a row: past this size the numbers run together.
+        Text("\(d.day)").font(.body.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5).dynamicTypeSize(...DynamicTypeSize.accessibility1).frame(minHeight: 32)
     }
 
     private func cell(_ d: DayKey) -> some View {
         let marks = DayHistory.marks(store.days[d]), isToday = d == store.today
         return VStack(spacing: 0) {
-            number(d).fontWeight(isToday ? .bold : .regular).foregroundStyle(isToday ? Color.lavender : Color.ink)
+            number(d).fontWeight(isToday ? .bold : .regular).foregroundStyle(Color.ink)
             HStack(spacing: 8) {
                 if marks.activity { ActivityMark() }
                 if marks.food { FoodMark() }
@@ -140,7 +141,8 @@ private struct HistoryCalendar: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: Space.touch)
-        .background(isToday ? Color.lavenderSoft : .clear, in: .rect(cornerRadius: 12))
+        // Neutral: lavender is for taps and ticks.
+        .background(isToday ? Color.canvas : .clear, in: .rect(cornerRadius: 12))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([d.full] + (isToday ? ["today"] : []) + (marks.activity ? ["activity done"] : []) + (marks.food ? ["food logged"] : [])).joined(separator: ", "))

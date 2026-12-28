@@ -384,11 +384,14 @@ struct NextUpCard: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 16) {
-                Image(systemName: text.symbol)
-                    .font(.title2)
-                    .frame(width: 48, height: 48)
-                    .foregroundStyle(Color.ink)
-                    .background(Color.canvas, in: .circle)
+                // At accessibility sizes the title needs the whole width, or it breaks mid-phrase.
+                if !textSize.isAccessibilitySize {
+                    Image(systemName: text.symbol)
+                        .font(.title2)
+                        .frame(width: 48, height: 48)
+                        .foregroundStyle(Color.ink)
+                        .background(Color.canvas, in: .circle)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(isLater ? "Coming up" : "Next up").font(.small.weight(.semibold)).foregroundStyle(Color.muted)
                     Text(text.title).font(.hero)
