@@ -144,8 +144,7 @@ final class WeekPlan {
         let p = WeekPlanner(include: include, level: store.profile.activity, stepTarget: store.profile.stepTarget, history: history,
                             usual: store.usualWeek, schedule: store.schedule, today: today, minute: minute)
         // The list of avoided foods as typed, in case saving it failed.
-        let m = MealPlanner(foods: store.knownFoods, avoids: FoodAvoidance.list(avoids), target: store.profile.target,
-                            past: store.days.values.filter { $0.day >= today.adding(-60) }, usual: store.usualWeek)
+        let m = store.mealPlanner(avoids: FoodAvoidance.list(avoids), today: today)
         var d = p.draft(WeekPlanner.days(for: week, today: today, minute: minute), mode: mode, record: store.day)
         for i in d.days.indices { d.days[i].turn = i }
         (planner, meals) = (p, m)
@@ -268,12 +267,27 @@ private struct PlanWaiting: View {
     var text: String
     var skip: (() -> Void)?
     var body: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-            Text(text).foregroundStyle(Color.muted)
-            if let skip { Button("Don't wait for DeepSeek", action: skip).font(.strong).frame(minHeight: Space.touch) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(text).font(.heading)
+                    if let skip { Button("Don't wait for DeepSeek", action: skip).font(.strong).frame(minHeight: Space.touch) }
+                }
+                // The shape of the draft that is coming.
+                ForEach(0..<3, id: \.self) { _ in
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Monday, January 4").font(.heading)
+                            Text("Strength, full body, 40 min")
+                            Text("Breakfast, lunch, snack and dinner").font(.small)
+                        }
+                    }
+                    .skeleton()
+                }
+            }
+            .padding(Space.edge)
         }
-        .padding(Space.edge)
+        .scrollDisabled(true)
     }
 }
 
@@ -293,7 +307,7 @@ private struct PlanQuestions: View {
                 ForEach(WeekPlanner.choices) { kind in
                     Toggle(isOn: Binding(get: { plan.include.contains(kind) }, set: { on in
                         if on { plan.include.insert(kind) } else { plan.include.remove(kind) }
-                    })) { Label(kind.name, systemImage: kind.symbol) }
+                    })) { Label { Text(kind.name) } icon: { Image(systemName: kind.symbol).foregroundStyle(Color.muted) } }
                 }
             } header: { Text("What should I include?") } footer: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -344,7 +358,7 @@ private struct PlanDraft: View {
                 if plan.canReplaceMore {
                     VStack(alignment: .leading, spacing: 8) {
                         Button("Replace unlogged days", systemImage: "arrow.triangle.2.circlepath") { Task { await plan.makeDraft(.replace) } }.buttonStyle(SoftButton())
-                        Text("Plans over your usual week and earlier plans too. Anything you logged or made yourself stays.").font(.small).foregroundStyle(Color.muted)
+                        Text("Plans over earlier plans and your usual activities. Your usual meals, and anything you logged or made yourself, stay.").font(.small).foregroundStyle(Color.muted)
                     }
                 } else if plan.mode == .replace {
                     Button("Only fill the gaps") { Task { await plan.makeDraft(.fill) } }.font(.strong).frame(minHeight: Space.touch)

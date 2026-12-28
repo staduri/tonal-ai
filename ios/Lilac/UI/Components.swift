@@ -200,7 +200,8 @@ struct AmountSheet: View {
                 .disabled(!value.isFinite || value <= 0)
             }
             .padding(Space.edge)
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.canvas)
+            // Under the title, not floating in the middle.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).background(Color.canvas)
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

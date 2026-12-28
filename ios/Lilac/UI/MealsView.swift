@@ -6,6 +6,8 @@ struct MealsView: View {
     @State private var day = DayKey(.now)
     @State private var extras: DayKey?
     @State private var importing = false
+    @State private var planned: MealStep?
+    @State private var planNote: String?
 
     private var record: DayRecord { store.day(day) }
 
@@ -16,6 +18,7 @@ struct MealsView: View {
                     DayStrip(day: $day)
                     if day > store.today { Text("Planned").font(.small).foregroundStyle(Color.muted) }
                     Card { MacroBars(eaten: day > store.today ? record.planned : record.eaten, target: store.profile.target, leads: true) }
+                    planMeals
                     ForEach(record.meals) { MealSection(day: day, meal: $0) }
                     extrasSection
                 }
@@ -30,10 +33,52 @@ struct MealsView: View {
                     Button("Bring in a Nuven meal", systemImage: "square.and.arrow.down") { importing = true }
                 }
             }
+            .animation(.default, value: planned)
+            .task(id: planned?.id) {
+                guard planned != nil, !UIAccessibility.isVoiceOverRunning else { return }
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                planned = nil
+            }
+            .onChange(of: day) { planNote = nil }
             .sheet(item: $extras) { ExtrasSheet(day: $0) }
             .sheet(isPresented: $importing) { NuvenImportView(day: day) }
         }
         .onChange(of: store.today) { old, new in if day == old { day = new } }
+    }
+
+    /// Lilac fills the day's empty meals from the person's foods. Nothing else changes, and it can be undone.
+    @ViewBuilder private var planMeals: some View {
+        if let planned, planned.day == day, planned.canUndo(in: record) {
+            HStack {
+                Text(planned.text).font(.small).foregroundStyle(Color.muted)
+                Spacer()
+                Button("Undo") {
+                    store.edit(planned.day) { planned.undo(in: &$0) }
+                    self.planned = nil
+                }
+                .fontWeight(.semibold).foregroundStyle(Color.lavender).frame(minWidth: Space.touch, minHeight: Space.touch).contentShape(.rect)
+                .accessibilityLabel("Undo, \(planned.text)")
+            }
+            .transition(.opacity)
+        } else {
+            let open = store.emptySlots(on: day)
+            if !open.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button("Plan the empty meals", systemImage: "wand.and.stars") {
+                        switch store.planEmptyMeals(on: day) {
+                        case .planned(let step):
+                            (planned, planNote) = (step, nil)
+                            AccessibilityNotification.Announcement("\(step.text). Undo is at the top.").post()
+                        case .problem(let text): planNote = text
+                        }
+                    }
+                    .buttonStyle(SoftButton())
+                    Text(planNote ?? "From your foods, for \(open.map { $0.name.lowercased() }.formatted()). Nothing else changes.")
+                        .font(.small).foregroundStyle(Color.muted)
+                }
+            }
+        }
     }
 
     private var extrasSection: some View {
@@ -68,7 +113,10 @@ struct MealSection: View {
     @Environment(AppStore.self) private var store
     var day: DayKey
     var meal: Meal
+    /// Off when the screen's own title already names the meal.
+    var showsTitle = true
     @State private var adding: DayKey?
+    @State private var step: MealStep?
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var usual: Meal? { store.usualWeek.meals.first { $0.slot == meal.slot } }
@@ -81,12 +129,22 @@ struct MealSection: View {
     }
     private var isUsual: Bool { usual.map { meal.samePlan(as: $0) } ?? false }
 
+    /// Today or later, not skipped and not finished: amounts may still change.
+    private var canFit: Bool { day >= store.today && !meal.skipped && !meal.isComplete && !meal.items.isEmpty }
+
+    private func fit(_ tune: MealTune) {
+        step = store.fit(meal.slot, on: day, with: tune)
+        if let step { AccessibilityNotification.Announcement("\(step.text). Undo is below the meal.").post() }
+    }
+
     var body: some View {
+        let tune = canFit ? MealPlanner.tune(meal, target: store.profile.target) : nil
+        let fitted = (try? tune?.get()).flatMap { $0.changes ? $0 : nil }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 // Very large text would break the name in two beside its calories.
                 (textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))) {
-                    SectionTitle(meal.title ?? meal.slot.name)
+                    if showsTitle { SectionTitle(meal.title ?? meal.slot.name) }
                     if !meal.items.isEmpty {
                         Text(kcal(meal.isSettled || meal.hasAnyCheck ? meal.eaten.kcal : meal.planned.kcal)).font(.small).foregroundStyle(Color.muted)
                     }
@@ -97,6 +155,7 @@ struct MealSection: View {
                 }
                 Menu {
                     Button("Add an ingredient", systemImage: "plus") { adding = day }
+                    if let fitted { Button("Fit amounts", systemImage: "scalemass") { fit(fitted) } }
                     if meal.skipped {
                         Button("Not skipped", systemImage: "arrow.uturn.backward") { store.edit(day) { $0.update(meal.slot) { $0.skipped = false } } }
                     } else if !meal.isSettled {
@@ -120,6 +179,11 @@ struct MealSection: View {
                 Button("Add an ingredient", systemImage: "plus") { adding = day }.buttonStyle(SoftButton())
             } else {
                 Card { IngredientList(day: day, meal: meal) }.opacity(meal.skipped ? 0.5 : 1)
+                if let step, step.canUndo(in: store.day(day)) {
+                    undoRow(step).transition(.opacity)
+                } else if !meal.hasAnyCheck, let tune {
+                    FitLine(slot: meal.slot, result: tune, total: MealPlanner.total(meal)) { if let fitted { fit(fitted) } }
+                }
                 if meal.skipped { Text("Skipped").font(.small).foregroundStyle(Color.muted) }
                 // Without a usual, tomorrow starts blank again, so say so in plain sight.
                 else if usual?.items.isEmpty ?? true {
@@ -127,12 +191,73 @@ struct MealSection: View {
                 }
             }
         }
+        .animation(.default, value: step)
+        .task(id: step?.id) {
+            guard step != nil, !UIAccessibility.isVoiceOverRunning else { return }
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            step = nil
+        }
         // The day it was opened for: midnight can pass while foods are being added.
         .sheet(item: $adding) { day in
-            AddFoodSheet(title: "Add to \(meal.slot.name.lowercased())") { item in
-                store.edit(day) { $0.update(meal.slot) { $0.items.append(item); $0.skipped = false } }
+            AddFoodSheet(title: "Add to \(meal.slot.name.lowercased())", slot: meal.slot, day: day) { items, fit in
+                let slot = meal.slot
+                store.edit(day) { $0.update(slot) { $0.items += items; $0.skipped = false } }
+                guard fit, let m = store.day(day).meal(slot), let tune = try? MealPlanner.tune(m, target: store.profile.target).get(), tune.changes else { return }
+                // Undo takes back the fitting; the foods stay.
+                step = store.fit(slot, on: day, with: tune)
             }
         }
+    }
+
+    private func undoRow(_ s: MealStep) -> some View {
+        HStack {
+            Text(s.text).font(.small).foregroundStyle(Color.muted)
+            Spacer()
+            Button("Undo") {
+                store.edit(s.day) { s.undo(in: &$0) }
+                step = nil
+            }
+            .fontWeight(.semibold).foregroundStyle(Color.lavender).frame(minWidth: Space.touch, minHeight: Space.touch).contentShape(.rect)
+            .accessibilityLabel("Undo, \(s.text)")
+        }
+    }
+}
+
+/// How a meal stands against its share of the day, and a way to fit it.
+struct FitLine: View {
+    var slot: MealSlot
+    var result: Result<MealTune, MealTune.Problem>
+    var total: Macros
+    var fit: () -> Void
+
+    private func numbers(_ got: Macros, _ goal: Macros) -> String {
+        "\(Int(got.kcal.rounded()).formatted()) of \(Int(goal.kcal.rounded()).formatted()) kcal, \(Int(got.protein.rounded())) of \(Int(goal.protein.rounded())) g protein"
+    }
+
+    var body: some View {
+        switch result {
+        case .failure(.unknown(let name)):
+            Text("Can't fit: \(name) has no calories yet.").font(.small).foregroundStyle(Color.muted)
+        case .failure: EmptyView()
+        case .success(let t):
+            let name = slot.name.lowercased()
+            if MealPlanner.meets(total, t.goal) {
+                Text("Fits \(name): \(numbers(total, t.goal))").font(.small).foregroundStyle(Color.muted)
+            } else if t.changes {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Off \(name)'s share: \(numbers(total, t.goal))").font(.small).foregroundStyle(Color.muted)
+                    Button("Fit amounts", action: fit).font(.strong).frame(minHeight: Space.touch)
+                }
+            } else {
+                Text("Closest: \(numbers(total, t.goal)). \(advice(t))").font(.small).foregroundStyle(Color.muted)
+            }
+        }
+    }
+
+    private func advice(_ t: MealTune) -> String {
+        if total.protein < t.goal.protein * 0.9 { return "Add a protein food or change an amount." }
+        return total.kcal > t.goal.kcal ? "Take a food off or change an amount." : "Add a food or change an amount."
     }
 }
 
@@ -159,9 +284,11 @@ struct MealSheet: View {
     var slot: MealSlot
     var body: some View {
         NavigationStack {
-            ScrollView { if let m = store.day(day).meal(slot) { MealSection(day: day, meal: m).padding(Space.edge) } }
+            let meal = store.day(day).meal(slot)
+            // The meal's name is the title, so it shares the row with Done.
+            ScrollView { if let meal { MealSection(day: day, meal: meal, showsTitle: false).padding(.horizontal, Space.edge).padding(.bottom, Space.edge) } }
                 .background(Color.canvas)
-                .navigationTitle(day == store.today ? "" : day.long).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(day == store.today ? meal?.title ?? slot.name : "\(meal?.title ?? slot.name), \(day.brief)").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -220,12 +347,12 @@ struct ExtrasSheet: View {
                     TextField("2 samosas and a chai", text: $text, axis: .vertical).focused($typing).lineLimit(2...4)
                     Button { estimate() } label: {
                         let _ = store.connectionsVersion
-                        HStack { Text(busy ? "Estimating" : "Estimate calories"); if busy { Spacer(); ProgressView() } }
+                        HStack { Label(busy ? "Estimating" : "Estimate calories", systemImage: "sparkles"); if busy { Spacer(); ProgressView() } }
                     }
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || busy || !DeepSeekService.shared.isConnected)
-                    Button("Scan a barcode") { path = [.scan] }
-                    Button("Photograph the pack") { path = [.product(barcode: nil, note: nil)] }
-                    Button("Enter the numbers myself") { path = [.review(FoodDraft(name: text), note: nil)] }
+                    Button("Scan a barcode", systemImage: "barcode.viewfinder") { path = [.scan] }
+                    Button("Photograph the pack", systemImage: "camera") { path = [.product(barcode: nil, note: nil)] }
+                    Button("Enter the numbers myself", systemImage: "square.and.pencil") { path = [.review(FoodDraft(name: text), note: nil)] }
                 } header: { Text("What else did you eat?") } footer: {
                     if let problem { Text(problem).foregroundStyle(Color.rose) } else if !DeepSeekService.shared.isConnected {
                         Text("This copy of Lilac can't estimate. Enter the numbers yourself.")
@@ -329,7 +456,11 @@ struct NuvenImportView: View {
                         }
                         .foregroundStyle(Color.ink)
                     }
-                } else { ProgressView().frame(maxWidth: .infinity) }
+                } else {
+                    ForEach(0..<4, id: \.self) { _ in
+                        LabeledContent { Text("Mon") } label: { Text("A planned meal"); Text("Dinner") }.skeleton()
+                    }
+                }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle("From Nuven").navigationBarTitleDisplayMode(.inline)
@@ -394,7 +525,10 @@ private struct NuvenMealSheet: View {
                         }
                         if busy { HStack { Text("Estimating each ingredient"); Spacer(); ProgressView() } }
                     } footer: { if let note { Text(note) } }
-                } else if let note { Text(note) } else { ProgressView().frame(maxWidth: .infinity) }
+                } else if let note { Text(note) } else {
+                    Section { ForEach(0..<3, id: \.self) { _ in LabeledContent("Meal", value: "Dinner").skeleton() } }
+                    Section { ForEach(0..<5, id: \.self) { _ in LabeledContent("An ingredient", value: "100 g, 120 kcal").skeleton() } }
+                }
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle(meal.name).navigationBarTitleDisplayMode(.inline)

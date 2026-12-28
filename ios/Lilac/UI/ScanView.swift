@@ -14,7 +14,8 @@ enum FoodStep: Hashable {
     case matches(ProductSearch)
     case review(FoodDraft, note: String?)
     case edit(Food)
-    case amount(Food)
+    /// `start` is an amount already chosen, which the page changes instead of adding.
+    case amount(Food, start: Double? = nil)
 }
 
 extension FoodStep {
@@ -56,7 +57,7 @@ private struct FoodStepView: View {
                 store.addFood(changed)
                 path = []
             }
-        case .amount(let food): AmountPage(food: food) { done(food, $0) }
+        case .amount(let food, let start): AmountPage(food: food, start: start) { done(food, $0) }
         }
     }
 }
@@ -426,10 +427,13 @@ private struct AmountPage: View {
     @State private var isAdded = false
     @FocusState private var typing: Bool
 
-    init(food: Food, add: @escaping (Double) -> Void) {
+    private let changing: Bool
+
+    init(food: Food, start: Double? = nil, add: @escaping (Double) -> Void) {
         self.food = food
         self.add = add
-        _value = State(initialValue: food.quantity)
+        changing = start != nil
+        _value = State(initialValue: start ?? food.quantity)
     }
 
     var body: some View {
@@ -440,7 +444,7 @@ private struct AmountPage: View {
         .scrollContentBackground(.hidden).background(Color.canvas)
         .navigationTitle(food.name).navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            Button("Add") {
+            Button(changing ? "Use this amount" : "Add") {
                 guard let value, !isAdded else { return }
                 isAdded = true
                 add(value)
