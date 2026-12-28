@@ -101,7 +101,7 @@ final class Tour: TourCase {
     func testMoreScreens() {
         for name in ["settings-targets", "settings-connections", "settings-notifications", "settings-times", "settings-backups", "settings-ai", "settings-about",
                      "recovery-key", "restore", "sign-in", "sign-in-nuven", "history-day", "summary", "share", "plan", "add-food", "food-form", "amount",
-                     "weight", "nuven", "day-meals", "workout-editor", "creator", "tonal-browse", "build", "photo", "week-done", "cannot-open", "loading", "loading-list"] {
+                     "weight", "nuven", "day-meals", "meal-fit", "meals-empty", "workout-editor", "creator", "tonal-browse", "build", "photo", "week-done", "cannot-open", "loading", "loading-list"] {
             open(name)
             shot(name)
             XCTAssertFalse(app.staticTexts["No screen called \(name)"].exists)
@@ -121,20 +121,45 @@ final class Tour: TourCase {
 
 /// Flows that take more than one screen.
 final class Flows: TourCase {
-    func testAddingAFoodStaysForTheNextOne() {
+    func testPickingFoodsTicksThemWithAnAmount() {
         open("add-food")
-        tapStarting("Banana")
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 4), "The amount should be ready to type")
+        tap("Banana")
+        XCTAssert(app.buttons["Add 1 and fit amounts"].waitForExistence(timeout: 4), "One tap ticks it")
+        tap("Apple")
+        XCTAssert(app.buttons["Add 2 and fit amounts"].waitForExistence(timeout: 4))
+        XCTAssert(app.buttons["Add as they are"].exists)
+        shot("add-food-picked")
+        tapStarting("Change amount of Banana")
+        // With the Mac's keyboard attached the simulator shows none, so focus is what counts.
+        let field = app.textFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 4))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 2) || (field.value(forKey: "hasKeyboardFocus") as? Bool ?? false), "The amount should be ready to type")
         shot("amount-page")
-        XCTAssert(app.buttons["Add"].firstMatch.isHittable, "Add should stay above the keyboard")
-        app.buttons["Add"].firstMatch.doubleTap()
-        XCTAssert(app.staticTexts["Banana added"].waitForExistence(timeout: 4), "Once, not twice")
-        shot("food-added")
-        XCTAssert(app.buttons["Done"].firstMatch.exists)
-        tapStarting("Oats")
-        XCTAssert(app.buttons["Add"].firstMatch.waitForExistence(timeout: 4))
-        app.buttons["Add"].firstMatch.tap()
-        XCTAssert(app.staticTexts["Banana and Oats added"].waitForExistence(timeout: 4))
+        XCTAssert(app.buttons["Use this amount"].firstMatch.isHittable, "The button should stay above the keyboard")
+        app.buttons["Use this amount"].firstMatch.doubleTap()
+        XCTAssert(app.buttons["Add 2 and fit amounts"].waitForExistence(timeout: 4), "Back on the list with both still ticked")
+        tap("Banana")
+        XCTAssert(app.buttons["Add 1 and fit amounts"].waitForExistence(timeout: 4), "A second tap unticks it")
+    }
+
+    func testFitAmountsThenUndo() {
+        open("meal-fit")
+        shot("meal-fit-before")
+        tap("Fit amounts", wait: 6)
+        XCTAssert(app.staticTexts["Amounts fitted"].waitForExistence(timeout: 3))
+        shot("meal-fitted")
+        tap("Undo, Amounts fitted")
+        XCTAssert(app.buttons["Fit amounts"].waitForExistence(timeout: 3), "Undo should bring the old amounts back")
+    }
+
+    func testPlanTheEmptyMealsThenUndo() {
+        open("meals-empty")
+        tap("Plan the empty meals", wait: 6)
+        XCTAssert(app.staticTexts["Meals planned"].waitForExistence(timeout: 3))
+        shot("meals-planned")
+        app.swipeUp(); shot("meals-planned-2"); app.swipeDown()
+        tap("Undo, Meals planned")
+        XCTAssert(app.buttons["Plan the empty meals"].waitForExistence(timeout: 3), "Undo should empty them again")
     }
 
     func testShoppingTicksStay() {
